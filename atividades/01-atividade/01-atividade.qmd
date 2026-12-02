@@ -1183,6 +1183,71 @@ apresentadas pelas funções.
 
 
 
+#### Resolução
+
+```{r}
+#| label: ex-fixest-estimacao
+
+# Estima o modelo com efeitos fixos de unidade (munic).
+modelo_fe_fixest <- fixest::feols(
+  log(vtotal) ~ log(areatotal) + tempano + precano | munic,
+  data = dados_maia2018
+)
+
+# Estima o modelo com efeitos fixos de unidade (munic) e ano.
+modelo_fe_tw_fixest <- fixest::feols(
+  log(vtotal) ~ log(areatotal) + tempano + precano | munic + ano,
+  data = dados_maia2018
+)
+
+# Exibe os resultados dos dois modelos em uma única tabela.
+fixest::etable(
+  modelo_fe_fixest,
+  modelo_fe_tw_fixest
+)
+```
+
+Para facilitar a comparação, reunimos os coeficientes estimados pelos dois
+pacotes e calculamos a maior diferença absoluta entre eles.
+
+```{r}
+#| label: ex-fixest-comparacao
+
+# Reúne os coeficientes estimados com plm e com fixest.
+comparacao_coef <- rbind(
+  "EF unidade (plm)"            = coef(modelo_fe),
+  "EF unidade (fixest)"         = coef(modelo_fe_fixest),
+  "EF unidade e ano (plm)"      = coef(modelo_fe_tw),
+  "EF unidade e ano (fixest)"   = coef(modelo_fe_tw_fixest)
+)
+round(comparacao_coef, 6)
+
+# Maior diferença absoluta entre os coeficientes dos dois pacotes.
+c(
+  efeito_unidade = max(abs(coef(modelo_fe) - coef(modelo_fe_fixest))),
+  efeito_unidade_ano = max(abs(coef(modelo_fe_tw) - coef(modelo_fe_tw_fixest)))
+)
+```
+
+**Resposta:** Sim. Os coeficientes obtidos com `fixest::feols()` são iguais aos
+obtidos com `plm()` nas duas especificações. No modelo com efeitos fixos de
+unidade, os dois pacotes estimam aproximadamente 0,9337 para `log(areatotal)`,
+0,1891 para `tempano` e -0,0000632 para `precano`. No modelo com efeitos fixos
+de unidade e ano, os coeficientes são aproximadamente 0,8636, 0,0061 e 0,0000287,
+respectivamente. A maior diferença absoluta entre os pacotes é da ordem de
+$10^{-15}$, ou seja, apenas erro de arredondamento numérico.
+
+Esse resultado era esperado, porque os dois pacotes aplicam o mesmo estimador
+*within* à mesma especificação. O `plm` remove as médias por unidade (e, no caso
+de duas dimensões, também por ano) antes de estimar por MQO, enquanto o `fixest`
+elimina os efeitos fixos por um algoritmo iterativo de projeção. São caminhos
+computacionais diferentes para o mesmo resultado, pelo teorema de
+Frisch–Waugh–Lovell. As diferenças entre as duas saídas aparecem em outros
+elementos, como os erros-padrão, que o `fixest` agrupa por padrão pela primeira
+dimensão dos efeitos fixos, mas esses elementos não fazem parte desta
+comparação.
+
+
 ## Referências 
 
 Maia, A. G., Miyamoto, B. C. B., & Garcia, J. R. (2018). Climate change and agriculture: do environmental preservation and ecosystem services matter? *Ecological Economics*, 152, 27–39. <https://doi.org/10.1016/j.ecolecon.2018.05.013>
