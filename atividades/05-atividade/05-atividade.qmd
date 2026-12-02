@@ -1,0 +1,453 @@
+---
+title: "Econometria III <br> Atividade 5"
+subtitle: "Modelos dinâmicos em painel com R"
+author: "Felipe Fonseca"
+lang: pt-BR
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+Este arquivo reúne os códigos para reproduzir as estimações e os diagnósticos da Atividade 5. Execute os blocos na ordem apresentada, no seu projeto/repositório da disciplina, com os pacotes utilizados já instalados.
+
+
+
+## Dados e modelo
+
+Utilizamos os dados `Invest1993`, do Exercício 17.17 de Hansen (2022): um painel não balanceado com 27.566 observações de 1.962 empresas norte-americanas, entre 1960 e 1991.
+
+O modelo AR(1) para a razão de endividamento é:
+
+$$
+D_{it} = \rho D_{i,t-1} + \alpha_i + \varepsilon_{it},
+$$
+
+em que $\rho$ mede a persistência, $\alpha_i$ é o efeito individual e $\varepsilon_{it}$ é o erro idiossincrático. Utilizamos `cusip` (empresa), `year` (ano) e `debta` (dívida de longo prazo dividida pelos ativos), sem regressoras adicionais ou efeitos de tempo.
+
+
+
+## Preparação dos dados
+
+O arquivo `Invest1993.dta` deve estar em `dados/brutos/`, como no repositório da disciplina.
+
+```{r}
+#| label: setup
+
+# Define a precisão de impressão e evita notação científica nos resultados.
+options(digits = 5, scipen = 999)
+
+# Carrega os pacotes utilizados na atividade.
+library(here)
+library(haven)
+library(tidyverse)
+library(modelsummary)
+library(plm)
+
+# Define o caminho do arquivo de dados a partir da raiz do projeto.
+arquivo_invest <- here("dados/brutos/Invest1993.dta")
+
+# Importa a base de dados original de Hansen.
+dados_invest <- haven::read_dta(arquivo_invest)
+```
+
+```{r}
+#| label: estrutura-painel
+
+# Seleciona as variáveis utilizadas no modelo e ordena as observações.
+dados_invest <- dados_invest |>
+  select(cusip, year, debta) |>
+  arrange(cusip, year)
+
+# Examina a estrutura dos dados.
+glimpse(dados_invest)
+```
+
+Declaramos os índices de empresa e ano para que o `plm` construa as defasagens respeitando a estrutura temporal do painel.
+
+```{r}
+#| label: indices-painel
+
+# Declara os índices de empresa e ano.
+painel_invest <- plm::pdata.frame(
+  dados_invest,
+  index = c("cusip", "year")
+)
+
+# Verifica as dimensões e o balanceamento do painel.
+plm::pdim(painel_invest)
+```
+
+O painel é não balanceado. O código abaixo resume o número de períodos por empresa.
+
+```{r}
+#| label: periodos-empresa
+
+# Conta os períodos observados para cada empresa.
+periodos_empresa <- dados_invest |>
+  dplyr::count(cusip, name = "n_periodos")
+
+# Resume a distribuição do número de períodos por empresa.
+summary(periodos_empresa$n_periodos)
+```
+
+
+
+## MQO combinado e efeitos fixos
+
+Estimamos o mesmo modelo por MQO combinado e efeitos fixos individuais. Para a inferência, utilizamos erros-padrão robustos à heterocedasticidade e à correlação dos erros dentro de cada empresa.
+
+```{r}
+#| label: estimacao-mqo-ef
+
+# Estima o modelo dinâmico por MQO combinado.
+modelo_mqo <- plm(
+  debta ~ lag(debta, 1),
+  data = painel_invest,
+  model = "pooling",
+  effect = "individual"
+)
+
+# Estima o mesmo modelo por efeitos fixos individuais.
+modelo_ef <- plm(
+  debta ~ lag(debta, 1),
+  data = painel_invest,
+  model = "within",
+  effect = "individual"
+)
+```
+
+```{r}
+#| label: inferencia-mqo-ef
+
+# Calcula a matriz de covariância robusta do MQO combinado.
+V_mqo <- vcovHC(
+  modelo_mqo,
+  # Permite heterocedasticidade e correlação dos erros dentro de cada empresa.
+  method = "arellano",
+  # Aplica a correção HC1 para amostras finitas.
+  type = "HC1",
+  # Agrupa os erros por empresa (unidade individual do painel).
+  cluster = "group"
+)
+
+# Calcula a matriz robusta dos efeitos fixos com as mesmas opções.
+V_ef <- vcovHC(
+  modelo_ef,
+  # Permite heterocedasticidade e correlação dos erros dentro de cada empresa.
+  method = "arellano",
+  # Aplica a correção HC1 para amostras finitas.
+  type = "HC1",
+  # Agrupa os erros por empresa.
+  cluster = "group"
+)
+
+# Apresenta os coeficientes estimados e seus erros-padrão robustos.
+modelsummary(
+  # Define os modelos e os títulos das colunas.
+  models = list(
+    "MQO combinado" = modelo_mqo,
+    "Efeitos fixos" = modelo_ef
+  ),
+  # Utiliza as matrizes robustas para calcular os erros-padrão apresentados.
+  vcov = list(V_mqo, V_ef),
+  # Seleciona o coeficiente de persistência e define seu nome na tabela.
+  coef_map = c("lag(debta, 1)" = "Persistência (ρ)"),
+  # Omite as estatísticas de ajuste dos modelos.
+  gof_map = NA,
+  # Apresenta os erros-padrão e os intervalos de confiança. 
+  statistic = c("std.error", "conf.int"),
+  # Define o nível de confiança em 95%.
+  conf_level = 0.95,
+  # Apresenta os resultados com quatro casas decimais.
+  fmt = 4
+)
+```
+
+Esses erros-padrão não corrigem os problemas de estimação do modelo dinâmico: o MQO combinado omite o efeito individual, que pode estar correlacionado com a variável dependente defasada; efeitos fixos está sujeito ao viés de Nickell quando a dimensão temporal é finita.
+
+
+
+## GMM em diferenças (Arellano–Bond)
+
+O GMM em diferenças elimina os efeitos individuais pela primeira diferença e utiliza níveis defasados como instrumentos (Arellano e Bond, 1991). Sua validade depende das condições de momento, incluindo as restrições sobre a correlação serial dos erros em nível. Usamos defasagens de 2 a 6 períodos e instrumentos colapsados para limitar sua quantidade.
+
+```{r}
+#| label: estimacao-gmm-diferencas
+
+# Estima o modelo AR(1) pelo GMM em diferenças de duas etapas.
+modelo_gmm_dif <- plm::pgmm(
+  # Define o regressor defasado e, após |, os instrumentos em nível.
+  formula = debta ~ lag(debta, 1) | lag(debta, 2:6),
+
+  # Utiliza o painel com os índices de empresa e ano.
+  data = painel_invest,
+
+  # Considera efeitos individuais, sem efeitos adicionais de tempo.
+  effect = "individual",
+
+  # Estima o GMM em duas etapas.
+  model = "twosteps",
+
+  # Aplica a transformação em primeiras diferenças.
+  transformation = "d",
+
+  # Colapsa a matriz de instrumentos para reduzir sua quantidade.
+  collapse = TRUE,
+
+  # Define a matriz de ponderação inicial para o GMM em diferenças.
+  fsm = "G"
+)
+```
+
+Para a inferência do GMM de duas etapas, calculamos erros-padrão robustos com correção de Windmeijer (2005) e um intervalo de confiança assintótico de 95%.
+
+```{r}
+#| label: inferencia-gmm-diferencas
+
+# Calcula a matriz de covariância robusta com correção de Windmeijer.
+V_gmm_dif <- plm::vcovHC(modelo_gmm_dif)
+
+# Extrai o coeficiente de persistência estimado.
+rho_gmm <- unname(coef(modelo_gmm_dif)[1])
+
+# Calcula o erro-padrão pela raiz quadrada da variância estimada.
+ep_gmm <- sqrt(V_gmm_dif[1, 1])
+
+# Calcula a margem de erro usando o valor crítico normal de 1,96.
+# Para um IC bilateral de 95%, qnorm(0.975) fornece esse valor.
+margem <- qnorm(0.975) * ep_gmm
+
+# Organiza a estimativa, o erro-padrão e os limites do IC em uma tabela.
+modelsummary::datasummary_df(
+  tibble(
+    Estimativa = rho_gmm,
+    `Erro-padrão` = ep_gmm,
+    `IC inferior (95%)` = rho_gmm - margem,
+    `IC superior (95%)` = rho_gmm + margem
+  ),
+  fmt = 4
+)
+```
+
+
+
+## GMM em sistema (Blundell–Bond)
+
+O GMM em sistema combina equações em diferenças e em níveis (Blundell e Bond, 1998). Nas equações em níveis, utiliza diferenças defasadas como instrumentos adicionais. Sua validade exige uma restrição adicional sobre as condições iniciais: as variações passadas do endividamento não devem estar correlacionadas com o efeito individual, além das hipóteses sobre o erro idiossincrático.
+
+Mantemos o modelo AR(1), a estimação em duas etapas e os instrumentos colapsados. A opção `transformation = "ld"` define a estimação em sistema.
+
+```{r}
+#| label: estimacao-gmm-sistema
+
+# Estima o modelo AR(1) pelo GMM em sistema de duas etapas.
+modelo_gmm_sis <- plm::pgmm(
+  # Define o regressor defasado e os instrumentos em níveis (defasagens 2 a 6).
+  # O GMM em sistema acrescenta diferenças defasadas como instrumentos.
+  formula = debta ~ lag(debta, 1) | lag(debta, 2:6),
+
+  # Utiliza o painel com os índices de empresa e ano.
+  data = painel_invest,
+
+  # Considera efeitos individuais, sem efeitos adicionais de tempo.
+  effect = "individual",
+
+  # Estima o GMM em duas etapas.
+  model = "twosteps",
+
+  # Combina equações em primeiras diferenças e em níveis.
+  transformation = "ld",
+
+  # Colapsa a matriz de instrumentos para reduzir sua quantidade.
+  collapse = TRUE,
+
+  # Utiliza a matriz de ponderação inicial completa do sistema,
+  # incluindo a covariância entre os blocos de equações.
+  fsm = "full"
+)
+```
+
+Calculamos a mesma correção de Windmeijer e o intervalo de confiança assintótico de 95%.
+
+```{r}
+#| label: inferencia-gmm-sistema
+
+# Calcula a matriz de covariância robusta com correção de Windmeijer.
+V_gmm_sis <- plm::vcovHC(modelo_gmm_sis)
+
+# Obtém o coeficiente de persistência estimado e seu erro-padrão corrigido.
+rho_gmm_sis <- unname(coef(modelo_gmm_sis)[1])
+ep_gmm_sis <- sqrt(V_gmm_sis[1, 1])
+
+# Calcula a margem de erro para o IC assintótico de 95%.
+# O valor crítico normal é obtido por qnorm(0.975).
+margem_gmm_sis <- qnorm(0.975) * ep_gmm_sis
+
+# Apresenta a estimativa, o erro-padrão e os limites do IC.
+modelsummary::datasummary_df(
+  tibble(
+    Estimativa = rho_gmm_sis,
+    `Erro-padrão` = ep_gmm_sis,
+    `IC inferior (95%)` = rho_gmm_sis - margem_gmm_sis,
+    `IC superior (95%)` = rho_gmm_sis + margem_gmm_sis
+  ),
+  fmt = 4
+)
+```
+
+
+
+## Diagnósticos dos modelos GMM
+
+### Autocorrelação de Arellano–Bond
+
+Os testes examinam os erros em primeiras diferenças. A hipótese nula é a ausência de autocorrelação da ordem indicada. Espera-se rejeitar AR(1) e não rejeitar AR(2), padrão compatível com as hipóteses dos instrumentos em níveis defasados, sem comprovar sua validade.
+
+```{r}
+#| label: testes-autocorrelacao-gmm
+
+# Realiza os testes AR(1) e AR(2) para o GMM em diferenças.
+ar1_dif <- plm::mtest(modelo_gmm_dif, order = 1, vcov = V_gmm_dif)
+ar2_dif <- plm::mtest(modelo_gmm_dif, order = 2, vcov = V_gmm_dif)
+
+# Realiza os mesmos testes para o GMM em sistema.
+ar1_sis <- plm::mtest(modelo_gmm_sis, order = 1, vcov = V_gmm_sis)
+ar2_sis <- plm::mtest(modelo_gmm_sis, order = 2, vcov = V_gmm_sis)
+```
+
+
+### Teste J de sobreidentificação
+
+A hipótese nula é a validade conjunta das restrições de sobreidentificação. Em modelos de duas etapas, `weights = "twosteps"` utiliza a ponderação robusta da segunda etapa para calcular o teste J de Hansen, embora a saída da função se chame *Sargan test*. Não rejeitar a hipótese nula não comprova a validade dos instrumentos.
+
+```{r}
+#| label: testes-sobreidentificacao-gmm
+
+# Realiza o teste J com a matriz de ponderação da segunda etapa.
+j_dif <- plm::sargan(modelo_gmm_dif, weights = "twosteps")
+j_sis <- plm::sargan(modelo_gmm_sis, weights = "twosteps")
+```
+
+
+### Quantidade de instrumentos
+
+Contamos as colunas das matrizes de instrumentos armazenadas em `$W` e as empresas com pelo menos um instrumento não nulo. A função `purrr::map_lgl()` verifica essa condição para cada empresa; `sum()` conta os resultados `TRUE`.
+
+```{r}
+#| label: quantidade-instrumentos-gmm
+
+# Conta os instrumentos pelas colunas das matrizes de cada modelo.
+instrumentos_dif <- ncol(modelo_gmm_dif$W[[1]])
+instrumentos_sis <- ncol(modelo_gmm_sis$W[[1]])
+
+# Conta as empresas com pelo menos um instrumento não nulo.
+empresas_dif <- modelo_gmm_dif$W |>
+  purrr::map_lgl(~ any(.x != 0)) |>
+  sum()
+
+empresas_sis <- modelo_gmm_sis$W |>
+  purrr::map_lgl(~ any(.x != 0)) |>
+  sum()
+```
+
+### Tabela dos diagnósticos
+
+```{r}
+#| label: resultados-diagnosticos-gmm
+
+# Organiza os valores-p dos testes e as contagens dos dois modelos.
+tabela_diagnosticos <- tibble(
+  Diagnóstico = c(
+    "AR(1): valor-p",
+    "AR(2): valor-p",
+    "Teste J: valor-p",
+    "Número de instrumentos",
+    "Empresas com instrumentos"
+  ),
+  `GMM em diferenças` = c(
+    format.pval(c(ar1_dif$p.value, ar2_dif$p.value, j_dif$p.value)),
+    instrumentos_dif,
+    empresas_dif
+  ),
+  `GMM em sistema` = c(
+    format.pval(c(ar1_sis$p.value, ar2_sis$p.value, j_sis$p.value)),
+    instrumentos_sis,
+    empresas_sis
+  )
+)
+
+# Apresenta os diagnósticos em uma tabela comparativa.
+modelsummary::datasummary_df(tabela_diagnosticos)
+```
+
+A escolha do estimador deve considerar conjuntamente as estimativas, sua precisão, os diagnósticos e as hipóteses de identificação. Um valor-p maior no teste J não indica, por si só, um estimador superior. Poucos instrumentos em relação ao número de empresas também não garantem sua validade (Roodman, 2009).
+
+Os diagnósticos apresentados não testam separadamente as condições adicionais do GMM em sistema; essa limitação deve ser considerada na interpretação dos resultados.
+
+
+
+## Respostas ao exercício
+
+Responda às quatro questões do enunciado da Atividade 5 nos espaços abaixo. Substitua os textos em itálico por suas respostas, apresentando os cálculos e as justificativas pertinentes. Não é necessário realizar novas estimações.
+
+
+### Questão 1: Persistência do endividamento
+
+No modelo AR(1), um choque transitório em $D_{it}$ se transmite aos períodos seguintes multiplicado por $\hat\rho$ a cada ano. Sem novas perturbações, o efeito remanescente após $h$ anos é $\hat\rho^{\,h}$ vezes o choque inicial. Com $\hat\rho = 0{,}7123$ e um aumento de 10 pontos percentuais:
+
+$$
+\text{após 1 ano: } 0{,}7123 \times 10 \approx 7{,}12 \text{ p.p.}, \qquad
+\text{após 2 anos: } 0{,}7123^2 \times 10 \approx 0{,}5074 \times 10 \approx 5{,}07 \text{ p.p.}
+$$
+
+Ou seja, cerca de 71% do aumento permanece depois de um ano e cerca de 51% depois de dois anos. A meia-vida do choque é $\ln(0{,}5)/\ln(0{,}7123) \approx 2{,}0$ anos. O endividamento é bastante persistente, mas, como $\hat\rho < 1$, o choque se dissipa gradualmente e a razão de endividamento tende a voltar ao nível de longo prazo específico de cada empresa, $\alpha_i/(1-\rho)$. Considerando o intervalo de confiança de 95% do GMM em sistema, $[0{,}5940;\ 0{,}8306]$, a parcela remanescente após um ano ficaria entre aproximadamente 5,9 e 8,3 p.p., e após dois anos entre 3,5 e 6,9 p.p., o que mostra que a conclusão de persistência elevada é robusta, embora a velocidade exata de ajuste seja estimada com alguma imprecisão.
+
+
+
+### Questão 2: MQO combinado e efeitos fixos
+
+No **MQO combinado**, o efeito individual $\alpha_i$ fica no erro composto $\alpha_i + \varepsilon_{it}$. Como $D_{i,t-1} = \rho D_{i,t-2} + \alpha_i + \varepsilon_{i,t-1}$, a variável dependente defasada também contém $\alpha_i$ e é, por construção, correlacionada com o erro. Empresas com endividamento estruturalmente alto têm $D_{i,t-1}$ e $D_{it}$ altos ao mesmo tempo, e o MQO combinado atribui essa diferença permanente à persistência. O resultado é um viés para cima, compatível com $\hat\rho = 0{,}7909$, a maior estimativa entre os quatro estimadores.
+
+No estimador de **efeitos fixos**, a transformação *within* elimina $\alpha_i$, mas cria outro problema. A defasagem transformada, $D_{i,t-1} - \bar D_{i,-1}$, e o erro transformado, $\varepsilon_{it} - \bar\varepsilon_i$, são correlacionados, porque a média $\bar\varepsilon_i$ inclui $\varepsilon_{i,t-1}$, que está presente em $D_{i,t-1}$. Esse é o viés de Nickell: negativo quando $\rho > 0$ e de ordem $1/T$, portanto relevante quando o número de períodos por empresa é finito. Neste painel, as empresas têm entre 5 e 29 observações (mediana de 13), de modo que o viés não é desprezível, o que é compatível com $\hat\rho = 0{,}5944$, abaixo do MQO combinado.
+
+Os erros-padrão robustos agrupados por empresa **não resolvem** esses problemas. Eles corrigem a estimativa da variância diante de heterocedasticidade e correlação serial dentro de cada empresa, mas não alteram o coeficiente estimado. Se o estimador é inconsistente, os erros-padrão robustos apenas medem melhor a dispersão em torno de um valor errado, e os intervalos de confiança continuam centrados em uma estimativa viesada. O problema é de identificação, e não de inferência.
+
+
+
+### Questão 3: Instrumentos dos modelos dinâmicos com GMM
+
+O **GMM em diferenças** (Arellano–Bond) estima a equação em primeiras diferenças, $\Delta D_{it} = \rho\,\Delta D_{i,t-1} + \Delta\varepsilon_{it}$, que elimina $\alpha_i$. Como $\Delta D_{i,t-1}$ contém $\varepsilon_{i,t-1}$ e continua correlacionada com $\Delta\varepsilon_{it}$, ela é instrumentada pelos **níveis defasados** da variável dependente, $D_{i,t-s}$ com $s \geq 2$. Esses instrumentos são válidos se os erros idiossincráticos em nível não forem serialmente correlacionados, o que garante $E[D_{i,t-s}\Delta\varepsilon_{it}] = 0$. Nesta aplicação foram usadas as defasagens de 2 a 6, colapsadas, o que resulta em 5 instrumentos.
+
+O **GMM em sistema** (Blundell–Bond) mantém essas equações e acrescenta as **equações em nível**, $D_{it} = \rho D_{i,t-1} + \alpha_i + \varepsilon_{it}$, instrumentadas pelas **diferenças defasadas**, $\Delta D_{i,t-1}$. Com a matriz colapsada, isso acrescenta um instrumento, totalizando 6.
+
+A hipótese adicional que sustenta os novos instrumentos é uma restrição sobre as **condições iniciais**: as variações passadas do endividamento não podem estar correlacionadas com o efeito individual, $E[\Delta D_{i,t-1}(\alpha_i + \varepsilon_{it})] = 0$. Na prática, isso exige que os desvios iniciais de cada empresa em relação ao seu nível de longo prazo, $\alpha_i/(1-\rho)$, não sejam correlacionados com $\alpha_i$, ou seja, que as empresas já estejam em uma situação próxima do seu equilíbrio de longo prazo (estacionariedade na média). Se empresas com $\alpha_i$ alto ainda estivessem convergindo para seu nível de endividamento no início da amostra, os novos instrumentos seriam inválidos.
+
+
+
+### Questão 4: Diagnósticos e escolha do estimador
+
+O argumento não se sustenta. O teste J de Hansen não ordena estimadores. Ele verifica se as restrições de sobreidentificação de um modelo são compatíveis com os dados e, ao nível de 5%, nenhum dos dois modelos rejeita a hipótese nula ($p = 0{,}845$ e $p = 0{,}1143$). Um valor-p maior não significa instrumentos "mais válidos": a não rejeição não comprova validade, o teste pode ter baixo poder e os dois testes avaliam conjuntos diferentes de condições de momento. Valores-p muito próximos de 1 podem, inclusive, ser um sinal de alerta quando há muitos instrumentos (Roodman, 2009), embora não seja o caso aqui, com apenas 5 e 6 instrumentos para mais de 1.900 empresas. Escolher o estimador pelo maior valor-p seria usar o teste como regra automática de seleção, e não como diagnóstico.
+
+Considerando conjuntamente as estimativas, a precisão e os diagnósticos, eu recomendaria o **GMM em sistema** como estimador principal. Primeiro, sua estimativa ($\hat\rho = 0{,}7123$) fica entre as de efeitos fixos (0,5944) e MQO combinado (0,7909), as referências de viés para baixo e para cima discutidas por Bond (2002). O GMM em diferenças ($0{,}5425$) fica abaixo até do estimador de efeitos fixos, o que é compatível com o viés em amostras finitas causado por instrumentos fracos quando a série é persistente. Segundo, o GMM em sistema é mais preciso: erro-padrão corrigido de 0,0604 contra 0,0905. Terceiro, os diagnósticos são favoráveis nos dois modelos: o AR(1) rejeita a ausência de autocorrelação de primeira ordem nas diferenças, como esperado, o AR(2) não rejeita ($p = 0{,}232$ e $p = 0{,}201$) e o teste J não rejeita as restrições de sobreidentificação.
+
+Essa recomendação tem uma ressalva importante: o GMM em sistema depende da hipótese adicional sobre as condições iniciais, que não foi testada separadamente, porque o teste de diferença de Hansen não está disponível nos pacotes utilizados. Por isso, o GMM em diferenças deve ser reportado como análise de sensibilidade. As duas estimativas indicam persistência positiva e relevante do endividamento, e seus intervalos de confiança se sobrepõem.
+
+
+
+
+
+
+
+## Referências
+
+- ARELLANO, M.; BOND, S. Some tests of specification for panel data: Monte Carlo evidence and an application to employment equations. *The Review of Economic Studies*, v. 58, n. 2, p. 277–297, 1991.
+- BLUNDELL, R.; BOND, S. Initial conditions and moment restrictions in dynamic panel data models. *Journal of Econometrics*, v. 87, n. 1, p. 115–143, 1998.
+- HANSEN, B. E. *Econometrics*. Princeton University Press, 2022. Exercício 17.17.
+- BOND, S. R. Dynamic panel data models: a guide to micro data methods and practice. *Portuguese Economic Journal*, v. 1, n. 2, p. 141–162, 2002.
+- ROODMAN, D. A note on the theme of too many instruments. *Oxford Bulletin of Economics and Statistics*, v. 71, n. 1, p. 135–158, 2009.
+- WINDMEIJER, F. A finite sample correction for the variance of linear efficient two-step GMM estimators. *Journal of Econometrics*, v. 126, n. 1, p. 25–51, 2005.
