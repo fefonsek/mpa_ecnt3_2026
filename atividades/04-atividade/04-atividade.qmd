@@ -1,7 +1,7 @@
 ---
 title: "Econometria III <br> Atividade 4"
 subtitle: "Estimação do CCAPM por GMM em R: estudo guiado"
-author: "Prof. Dr. Washington S. da Silva"
+author: "Felipe Fonseca"
 lang: pt-BR
 format:
   html:
@@ -11,8 +11,7 @@ execute:
   echo: true
   warning: false
   message: false
-bibliography: ../../slides/_shared/referencias.bib
-csl: ../../slides/_shared/associacao-brasileira-de-normas-tecnicas-ipea.csl
+bibliography: referencias.bib
 ---
 
 ```{r}
@@ -22,9 +21,10 @@ csl: ../../slides/_shared/associacao-brasileira-de-normas-tecnicas-ipea.csl
 # Define a precisão de impressão e evita notação científica nos resultados.
 options(digits = 5, scipen = 999)
 
-# Carrega os pacotes de leitura e manipulação de dados.
-library(readr)
-library(dplyr)
+# Carrega os pacotes de leitura, manipulação de dados e tabelas.
+library(here)
+library(tidyverse)
+library(knitr)
 ```
 
 ## Objetivos da atividade
@@ -322,11 +322,11 @@ diretamente na condição de Euler, sem adicionar 1 ou aplicar nova deflação.
 ```{r}
 #| label: dados-locais
 
+# Define o caminho relativo do arquivo csv
+caminho_dados <- here("dados/brutos/quantecon-hansen-singleton-1982.csv")
+
 # Importa as séries de consumo e retornos da cópia local do arquivo.
-dados <- read_csv(
-  "../../dados/brutos/quantecon-hansen-singleton-1982.csv",
-  show_col_types = FALSE
-)
+dados <- read_csv(caminho_dados)
 
 # Seleciona o período econômico da aplicação.
 dados <- filter(
