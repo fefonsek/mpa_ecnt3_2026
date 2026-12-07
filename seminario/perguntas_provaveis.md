@@ -6,9 +6,9 @@ Seminário *Modelos de efeitos aleatórios: estimação e comparação em R e St
 
 Porque ele responde a uma pergunta que o efeito fixo não responde: qual é a associação entre salário e variáveis que não mudam no tempo, como educação e raça. O EF elimina essas variáveis junto com $u_i$. O EA consegue estimá-las porque mantém $(1-\theta)$ da variação entre pessoas. O preço é a hipótese $E(u_i \mid X_i) = 0$, e o Hausman mostra que essa hipótese é pouco plausível aqui. Por isso a conclusão é usar o EF para as variáveis que mudam no tempo e ler o coeficiente de `educ` com cautela, provavelmente como um limite superior se a habilidade não observada se correlaciona positivamente com a escolaridade.
 
-## 2. O que exatamente é o $\theta$ e por que ele vale 0,744?
+## 2. O que exatamente é o $\hat\alpha$ (theta no `plm` e no Stata) e por que ele vale 0,744?
 
-É a fração da média individual que o EA subtrai de cada variável. A fórmula é $\theta = 1 - \sqrt{\sigma_e^2 / (T\sigma_u^2 + \sigma_e^2)}$. Com $\sigma_u^2 = 0{,}108$, $\sigma_e^2 = 0{,}038$ e $T = 5$, dá 0,744. Se $\sigma_u^2$ fosse zero, $\theta$ seria zero e o EA viraria MQO agrupado. Se $T$ ou $\sigma_u^2$ crescessem muito, $\theta$ iria para 1 e o EA se aproximaria do EF. Por isso o EA fica entre os dois, mais perto do EF nesta amostra.
+É a fração da média individual que o EA subtrai de cada variável. A fórmula, na notação da Aula 2, é $\hat\alpha = 1 - \sqrt{\hat\sigma_e^2 / (\hat\sigma_e^2 + T\hat\sigma_u^2)}$. Com $\sigma_u^2 = 0{,}108$, $\sigma_e^2 = 0{,}038$ e $T = 5$, dá 0,744. Se $\sigma_u^2$ fosse zero, $\hat\alpha$ seria zero e o EA viraria MQO agrupado. Se $T$ ou $\sigma_u^2$ crescessem muito, $\hat\alpha$ iria para 1 e o EA se aproximaria do EF. Atenção: isso não garante que cada coeficiente de EA fique numericamente entre os de MQO e EF (Aula 2).
 
 ## 3. Por que o R² do R e o do Stata são diferentes? Qual está certo?
 
@@ -28,12 +28,12 @@ O Hausman convencional usa $V_{EF} - V_{EA}$ como variância da diferença, o qu
 
 ## 7. Os resultados dependem do método usado para estimar as variâncias?
 
-Pouco. Testei Swamy–Arora, Amemiya, Wallace–Hussain, Nerlove e máxima verossimilhança. O $\theta$ varia de 0,74 a 0,81, mas o retorno da educação fica em torno de 7,3% e o coeficiente de `union` entre 0,074 e 0,081. A máxima verossimilhança no R (`nlme::lme`) e no Stata (`xtreg, mle`) dá o mesmo log-verossimilhança, -206,83.
+Pouco. Testei Swamy–Arora, Amemiya, Wallace–Hussain, Nerlove e máxima verossimilhança. O $\hat\alpha$ varia de 0,74 a 0,81, mas o retorno da educação fica em torno de 7,3% e o coeficiente de `union` entre 0,074 e 0,081. A máxima verossimilhança no R (`nlme::lme`) e no Stata (`xtreg, mle`) dá o mesmo log-verossimilhança, -206,83.
 
 ## Se perguntarem algo mais técnico
 
 - **Por que o Stata usa χ̄² no teste LM?** Porque a hipótese $\sigma_u^2 = 0$ está na fronteira do espaço de parâmetros (variância não pode ser negativa). A distribuição sob $H_0$ é a mistura $\frac{1}{2}\chi^2_0 + \frac{1}{2}\chi^2_1$, e o valor-p é metade do bilateral. O valor da estatística (3.859) é o mesmo no R.
 - **O que fazem `sigmamore` e `sigmaless`?** Usam a mesma estimativa de $\sigma_e^2$ (do EA ou do EF) nas duas matrizes de covariância, o que garante que $V_{EF} - V_{EA}$ seja positiva definida. O resultado vai de 20,73 para 20,35 e 20,44.
 - **Por que o EA usa estatística z e não t?** Porque é um FGLS: as propriedades conhecidas são assintóticas, e os dois programas usam a normal para inferência.
-- **Em painel desbalanceado, R e Stata dariam o mesmo $\theta$?** Não necessariamente. Com $T_i$ diferente entre indivíduos, o $\theta$ passa a variar por pessoa e as implementações de Swamy–Arora diferem em ajustes de graus de liberdade. Aqui o painel é balanceado ($T = 5$ para todas), o que explica a coincidência exata.
+- **Em painel desbalanceado, R e Stata dariam o mesmo $\hat\alpha$?** Não necessariamente. Com $T_i$ diferente entre indivíduos, o $\hat\alpha$ passa a variar por pessoa e as implementações de Swamy–Arora diferem em ajustes de graus de liberdade. Aqui o painel é balanceado ($T = 5$ para todas), o que explica a coincidência exata.
 - **Por que só 4% das mulheres mudam de região importa?** Porque o EF identifica o coeficiente de `south` só com quem muda. Com tão poucos casos, a estimativa EF é imprecisa (EP de 0,036 contra 0,022 no EA).

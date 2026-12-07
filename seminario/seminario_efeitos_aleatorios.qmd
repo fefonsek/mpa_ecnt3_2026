@@ -124,7 +124,7 @@ mundlak_tempo <- as.numeric(t(coef(modelo_mundlak_tempo)[i_t]) %*%
 :::: {.columns}
 ::: {.column width="33%"}
 ### 1. O modelo
-Hipótese central e como o estimador funciona
+Hipóteses e como o estimador funciona
 :::
 ::: {.column width="33%"}
 ### 2. A aplicação
@@ -260,24 +260,26 @@ Reparem na última coluna. Educ e black, assim como o u_i, não mudam no tempo p
 ## O modelo de efeitos aleatórios (EA)
 
 $$
-y_{it} = x_{it}'\beta + \underbrace{u_i + e_{it}}_{v_{it}\ \text{(erro composto)}}
+y_{it}=\beta_0+x_{it}'\beta+w_i'\gamma+\underbrace{u_i+e_{it}}_{v_{it}\ \text{(erro composto)}}
 $$
+
+[$x_{it}$: regressoras que variam no tempo (exper, tenure, south, union). $w_i$: regressoras invariáveis no tempo (educ, black).]{.pequeno}
 
 :::: {.columns}
 ::: {.column width="50%"}
 ::: {.caixa}
-**O que o EA supõe**
+**Hipóteses de exogeneidade do EA**
 
-$u_i$ é aleatório e
+Estrita (como no EF): $E(e_{it}\mid X_i,w_i,u_i)=0$
 
-$$E(u_i \mid X_i) = 0$$
+**Adicional do EA:** $E(u_i\mid X_i,w_i)=0$
 :::
 :::
 ::: {.column width="50%"}
 ::: {.caixa-alerta}
-**Consequência**
+**Estrutura dos erros**
 
-Erros da mesma pessoa são correlacionados:
+Com $\sigma_u^2>0$, os erros da mesma pessoa são correlacionados:
 
 $$\text{corr}(v_{it}, v_{is}) = \rho = \frac{\sigma_u^2}{\sigma_u^2 + \sigma_e^2}$$
 :::
@@ -285,53 +287,57 @@ $$\text{corr}(v_{it}, v_{is}) = \rho = \frac{\sigma_u^2}{\sigma_u^2 + \sigma_e^2
 ::::
 
 ::: {.notes}
-Como vimos, o erro do modelo tem duas partes: o u_i, permanente, e o e_it, que muda a cada ano. A soma dos dois é o erro composto, v_it. A questão é o que fazer com o u_i.
+Uso aqui a mesma notação da Aula 2. O modelo geral tem as regressoras que variam no tempo, x_it, e as invariáveis no tempo, w_i, que no nosso caso são educ e black. O erro tem duas partes: o u_i, permanente, e o e_it, que muda a cada ano. A soma dos dois é o erro composto, v_it. EF e EA diferem nas hipóteses sobre o u_i e em como o tratam na estimação.
 
 O EF trata o u_i como um parâmetro de cada pessoa e o elimina. O EA trata o u_i como uma variável aleatória, um sorteio de uma população, e o deixa no erro.
 
-Isso traz duas consequências. A primeira é a hipótese central do EA: a média de u_i não pode depender das regressoras, E(u_i dado X) igual a zero. Em palavras: a habilidade não pode estar relacionada com educação, experiência ou sindicalização. Se estiver, o EA é inconsistente, ou seja, não converge para o valor verdadeiro nem com muitos dados.
+Isso traz duas consequências. A primeira é sobre as hipóteses. Como no EF, o EA exige exogeneidade estrita do erro idiossincrático. Mas exige também uma hipótese adicional, que o EF não exige: a média de u_i não pode depender das regressoras, E(u_i dado X_i e w_i) igual a zero. Em palavras: a habilidade não pode estar relacionada com educação, experiência ou sindicalização. Se estiver, o EA é inconsistente, ou seja, não converge para o valor verdadeiro nem com muitos dados.
 
 A segunda é que os erros da mesma pessoa ficam correlacionados entre os anos, porque todos carregam o mesmo u_i. Essa correlação é o rho: a parcela da variância do erro que é permanente. O MQO agrupado ignora essa correlação; o EA a usa para estimar com mais precisão.
 :::
 
-## Como o EA estima: a quase-diferença
+## Como o EA estima: *quasi-demeaning*
 
 $$
-y_{it} - \theta\,\bar y_i = (x_{it} - \theta\,\bar x_i)'\beta + (v_{it} - \theta\,\bar v_i)
+z_{it}^{*}=z_{it}-\hat\alpha\,\bar z_i
 \qquad\qquad
-\theta = 1 - \sqrt{\tfrac{\sigma_e^2}{T\sigma_u^2 + \sigma_e^2}}
+\hat\alpha = 1 - \sqrt{\frac{\hat\sigma_e^2}{\hat\sigma_e^2+T\hat\sigma_u^2}}
 $$
+
+[aplicado a $y$ e a todas as regressoras; depois, MQO nos dados transformados (FGLS). No `plm` e no Stata, $\hat\alpha$ aparece como **theta**.]{.pequeno}
 
 :::: {.columns}
 ::: {.column width="33%"}
-[θ = 0]{.numero}
+[α = 0]{.numero}
 
 [MQO agrupado]{.rotulo}
 :::
 ::: {.column width="33%"}
-[0 < θ < 1]{.numero}
+[0 < α < 1]{.numero}
 
-[Efeitos aleatórios (FGLS)]{.rotulo}
+[Efeitos aleatórios]{.rotulo}
 :::
 ::: {.column width="33%"}
-[θ = 1]{.numero}
+[α = 1]{.numero}
 
-[Efeitos fixos]{.rotulo}
+[Efeitos fixos (*within*)]{.rotulo}
 :::
 ::::
 
-<br>
+$$
+x_{it}^{*}=\underbrace{(x_{it}-\bar x_i)}_{within}+\underbrace{(1-\hat\alpha)\bar x_i}_{\text{média preservada } (between)}
+$$
 
-[Swamy–Arora: $\hat\sigma_e^2$ vem da regressão *within*; $\hat\sigma_u^2$ vem da regressão *between*. Padrão no `plm` e no `xtreg, re`.]{.pequeno}
+[Componentes de variância por Swamy–Arora (1972): padrão no `plm` e no `xtreg, re`.]{.fonte}
 
 ::: {.notes}
-Como o EA estima na prática: ele transforma os dados e roda um MQO. A transformação subtrai de cada variável uma fração theta da média daquela pessoa. É a chamada quase-diferença.
+Como o EA estima na prática, seguindo o pseudocódigo da Aula 2: primeiro estima as duas variâncias, depois calcula o parâmetro alfa, e então aplica o quasi-demeaning, que subtrai de cada variável uma fração alfa da média daquela pessoa. Por fim, roda um MQO nos dados transformados. Um detalhe de notação: na aula usamos alfa; no plm e no Stata esse mesmo número aparece com o nome theta.
 
 Isso é um estimador de mínimos quadrados generalizados, o GLS, que corrige a correlação entre os erros da mesma pessoa. Como as variâncias precisam ser estimadas antes, o nome técnico é FGLS, GLS factível.
 
-Se theta for zero, não subtraímos nada e voltamos ao MQO agrupado. Se theta for um, subtraímos a média inteira, que é exatamente a transformação do EF. O EA fica no meio. Pela fórmula, theta cresce quando a variância permanente, sigma u ao quadrado, é grande em relação à idiossincrática, ou quando há muitos períodos.
+Se alfa for zero, não subtraímos nada e voltamos ao MQO agrupado. Se alfa for um, subtraímos a média inteira, que é exatamente a transformação within do EF. O EA fica no meio. Pela fórmula, alfa cresce quando a variância permanente, sigma u ao quadrado, é grande em relação à idiossincrática, ou quando há muitos períodos.
 
-Como sobra uma parte, 1 menos theta, da média de cada pessoa, a variação entre pessoas é preservada, e por isso o EA estima educ e black.
+A equação de baixo mostra o porquê: a variável transformada tem uma parte within, a variação dentro da pessoa, e uma parte 1 menos alfa vezes a média, que preserva informação between. Por isso o EA estima educ e black. Como a Aula 2 ressalta, 1 menos alfa reescala a média; não é uma porcentagem de informação between usada pelo estimador.
 
 As duas variâncias vêm do método de Swamy e Arora: a variância idiossincrática sai dos resíduos da regressão within, que só usa variação dentro de cada pessoa; a variância individual sai da regressão between, feita com as médias de cada pessoa. É o padrão tanto no plm quanto no Stata.
 :::
@@ -357,26 +363,26 @@ As duas variâncias vêm do método de Swamy e Arora: a variância idiossincrát
 ::: {.column width="25%"}
 [`r fmt(theta, 3)`]{.numero}
 
-[$\hat\theta$]{.rotulo}
+[$\hat\alpha$ (theta no software)]{.rotulo}
 :::
 ::::
 
 <br>
 
 ::: {.caixa}
-**74%** da variância do erro é permanente (da pessoa). O EA remove **74,4%** da média individual: fica mais perto do EF do que do MQO.
+**74%** da variância do erro composto é permanente (da pessoa). O *quasi-demeaning* subtrai **74,4%** da média individual de cada variável.
 :::
 
-[R (`plm::ercomp`) e Stata (`xtreg, re theta`): θ = `r fmt(theta, 5)` × `r fmt(stata$theta, 5)`.]{.fonte}
+[R (`plm::ercomp`) e Stata (`xtreg, re theta`): $\hat\alpha$ = `r fmt(theta, 5)` × `r fmt(stata$theta, 5)`.]{.fonte}
 
 ::: {.notes}
 Nesta amostra, a variância individual é 0,108 e a idiossincrática é 0,038: a parte permanente é quase três vezes maior.
 
 Rho de 0,74 significa que 74% da variação não explicada do salário é característica permanente da trabalhadora. Também é a correlação entre os erros de dois anos quaisquer da mesma pessoa.
 
-Theta: 1 menos a raiz de 0,038 dividido por 5 vezes 0,108 mais 0,038. Isso dá 1 menos a raiz de 0,066, ou 1 menos 0,256, que é 0,744. O EA subtrai 74% da média individual, então fica mais perto do EF do que do MQO agrupado.
+Alfa: 1 menos a raiz de 0,038 dividido por 0,038 mais 5 vezes 0,108. Isso dá 1 menos a raiz de 0,066, ou 1 menos 0,256, que é 0,744. O quasi-demeaning subtrai 74% da média individual de cada variável.
 
-O R e o Stata dão exatamente o mesmo theta, até a quinta casa.
+O R e o Stata dão exatamente o mesmo valor, até a quinta casa; nos dois, ele aparece com o nome theta.
 :::
 
 ## Resultados: MQO × EF × EA
@@ -420,7 +426,7 @@ Como ler: no EA, o coeficiente de educ é 0,073. Cada ano a mais de estudo está
 Três pontos de destaque. Primeiro, o EF não estima educ nem black, porque elas não variam no tempo. Segundo, o EA estima, com retorno da educação parecido com o do MQO. Terceiro, o prêmio sindical cai de 13% no MQO agrupado para 8% no EA e 6% no EF: quando controlamos as características permanentes, a associação diminui.
 :::
 
-## O EA fica entre o MQO e o EF
+## union e south nos três estimadores
 
 ```{r}
 #| label: grafico-coeficientes
@@ -455,7 +461,7 @@ ggplot(dados_fig, aes(x = b, y = Estimador, colour = Estimador)) +
 ::: {.notes}
 O gráfico mostra o coeficiente e o intervalo de confiança de 95% de union e south nos três estimadores.
 
-Nos dois casos, o EA fica entre o MQO agrupado e o EF, e mais perto do EF, como o theta de 0,74 indicava.
+Para essas duas variáveis, a estimativa de EA ficou entre a do MQO agrupado e a do EF. Mas, como a Aula 2 alerta, isso não é uma propriedade geral: nada garante que cada coeficiente de EA fique numericamente entre os outros dois.
 
 Em south a diferença é grande: no EF o coeficiente quase desaparece e o intervalo é largo. Isso acontece porque o EF só aprende com quem muda de região, e só cerca de 4% das mulheres mudam no período.
 
@@ -504,9 +510,9 @@ Consequência prática: o MQO agrupado trata as 3.580 observações como indepen
 
 :::: {.columns}
 ::: {.column width="45%"}
-$H_0: E(u_i \mid X_i) = 0$ (EA e EF consistentes; EA preferível)
+$H_0: E(u_i \mid X_i, w_i) = 0$ (EA e EF consistentes; EA preferível)
 
-$H_1: E(u_i \mid X_i) \neq 0$ (só EF consistente)
+$H_1: E(u_i \mid X_i, w_i) \neq 0$ (só EF consistente)
 
 [`r fmt(teste_hausman$statistic, 2)`]{.numero-alerta}
 
@@ -521,7 +527,7 @@ $H_1: E(u_i \mid X_i) \neq 0$ (só EF consistente)
 | Valor-p | `r fmt(teste_hausman$p.value, 4)` (`r fmt(100 * teste_hausman$p.value, 2)`%) |
 
 ::: {.caixa-alerta}
-**`r fmt(teste_hausman$statistic, 2)` > 12,59 → rejeita $H_0$** (também a 1%). As diferenças entre EF e EA nos 6 coeficientes comuns são sistemáticas: a hipótese central do EA fica em dúvida.
+**`r fmt(teste_hausman$statistic, 2)` > 12,59 → rejeita $H_0$** (também a 1%). As diferenças entre EF e EA nos 6 coeficientes comuns são sistemáticas: a hipótese adicional do EA, $E(u_i \mid X_i, w_i) = 0$, fica em dúvida.
 :::
 
 [Ressalva: o teste convencional supõe que o EA é **eficiente** (erros homocedásticos e sem correlação serial).]{.pequeno}
@@ -535,7 +541,7 @@ Agora, EA ou EF. A lógica do teste de Hausman: se a hipótese do EA for verdade
 
 O teste mede a distância entre os coeficientes dos dois, ponderada pela variância dessa diferença. São 6 graus de liberdade porque há 6 coeficientes que os dois estimam: exper, exper ao quadrado, tenure, tenure ao quadrado, south e union.
 
-A estatística é 20,73, contra um valor crítico de 12,59 a 5%. Rejeitamos: a hipótese central do EA fica em dúvida.
+A estatística é 20,73, contra um valor crítico de 12,59 a 5%. Rejeitamos: a hipótese adicional do EA fica em dúvida. Como a Aula 2 destaca, essa é uma leitura plausível, mas o teste não identifica a causa da rejeição nem valida o EF.
 
 A ressalva: o teste convencional supõe que o EA é eficiente, o que exige erros homocedásticos e sem correlação serial. Se isso falhar, o teste pode errar. Por isso, mais adiante, mostro a versão robusta, e é nela que aparece a diferença mais interessante entre R e Stata.
 :::
@@ -611,7 +617,7 @@ wald_r <- as.numeric(t(b_ea[-1]) %*% solve(vcov(modelo_ea)[-1, -1]) %*% b_ea[-1]
 
 coincide <- data.frame(
   Item = c("Coeficiente de educ", "Erro-padrão de educ", "Coeficiente de union",
-           "θ", "σᵤ", "σₑ", "ρ", "Wald χ²(8)", "Hausman χ²(6)"),
+           "α̂ (theta)", "σᵤ", "σₑ", "ρ", "Wald χ²(8)", "Hausman χ²(6)"),
   R = c(fmt(b_ea[["educ"]], 7), fmt(s_ea[["educ"]], 7), fmt(b_ea[["union"]], 7),
         fmt(theta, 5), fmt(sqrt(sigma2_u), 5), fmt(sqrt(sigma2_e), 5),
         fmt(rho, 5), fmt(wald_r, 2), fmt(teste_hausman$statistic, 2)),
@@ -661,7 +667,7 @@ kable(tabela_r2, align = "lrrr")
 
 :::: {.columns}
 ::: {.column width="50%"}
-[**plm**: R² do MQO nos dados **quase-diferenciados** (após subtrair θ × média).]{.pequeno}
+[**plm**: R² do MQO nos dados após o ***quasi-demeaning*** (após subtrair α̂ × média).]{.pequeno}
 :::
 ::: {.column width="50%"}
 [**Stata**: corr² entre $y$ e $x'\hat\beta$ nos dados **originais**. *Within*: variação ao longo do tempo dentro de cada pessoa. *Between*: diferenças entre as médias das pessoas. *Overall*: tudo junto.]{.pequeno}
@@ -803,7 +809,7 @@ metodos <- c(swar = "Swamy–Arora", amemiya = "Amemiya",
              walhus = "Wallace–Hussain", nerlove = "Nerlove")
 linhas <- lapply(names(metodos), function(m) {
   modelo <- plm(f_completa, data = nls_painel, model = "random", random.method = m)
-  c(Método = metodos[[m]], θ = unname(fmt(ercomp(modelo)$theta, 3)),
+  c(Método = metodos[[m]], `α̂` = unname(fmt(ercomp(modelo)$theta, 3)),
     educ = fmt(coef(modelo)[["educ"]]), union = fmt(coef(modelo)[["union"]]),
     south = fmt(coef(modelo)[["south"]]))
 })
@@ -813,7 +819,7 @@ sig_e_ml <- modelo_ml$sigma
 theta_ml <- 1 - sqrt(sig_e_ml^2 / (5 * sig_u_ml^2 + sig_e_ml^2))
 linhas[[length(linhas) + 1]] <- c(
   Método = "Máxima verossimilhança (R `nlme` = Stata `mle`)",
-  θ = fmt(theta_ml, 3),
+  `α̂` = fmt(theta_ml, 3),
   educ = fmt(fixef(modelo_ml)[["educ"]]),
   union = fmt(fixef(modelo_ml)[["union"]]),
   south = fmt(fixef(modelo_ml)[["south"]])
@@ -824,7 +830,7 @@ kable(as.data.frame(do.call(rbind, linhas)), align = "lrrrr")
 [MLE: log-verossimilhança `r fmt(as.numeric(logLik(modelo_ml)), 2)` no R e `r fmt(stata$mle_loglik, 2)` no Stata; σᵤ = `r fmt(sig_u_ml, 4)` nos dois.]{.fonte}
 
 ::: {.caixa}
-θ varia de 0,74 a 0,81, mas educ e union mudam pouco. As conclusões **não dependem** do método de variância.
+α̂ varia de 0,74 a 0,81, mas educ e union mudam pouco. As conclusões **não dependem** do método de variância.
 :::
 
 ::: {.notes}
@@ -838,7 +844,7 @@ Theta varia de 0,74 a 0,81, mas o retorno da educação fica em 7,3% e o prêmio
 ## Conclusões
 
 ::: {.caixa}
-**1. Estimação.** R e Stata implementam o mesmo EA: coeficientes, θ, variâncias e Hausman convencional coincidem.
+**1. Estimação.** R e Stata implementam o mesmo EA: coeficientes, α̂, variâncias e Hausman convencional coincidem.
 :::
 
 ::: {.caixa}
@@ -846,7 +852,7 @@ Theta varia de 0,74 a 0,81, mas o retorno da educação fica em 7,3% e o prêmio
 :::
 
 ::: {.caixa-alerta}
-**3. Econometria.** O EA permite estimar `educ` (≈ 7,3%), mas o Hausman, convencional (20,73) ou robusto (17,26), rejeita $E(u_i \mid X_i) = 0$. Para as variáveis que mudam no tempo, o EF é mais confiável.
+**3. Econometria.** O EA permite estimar `educ` (≈ 7,3%), mas o Hausman, convencional (20,73) ou robusto (17,26), rejeita $E(u_i \mid X_i, w_i) = 0$. A rejeição não valida o EF nem identifica a causa: o EF permanece consistente apenas sob suas próprias hipóteses (exogeneidade estrita).
 :::
 
 ::: {.notes}
@@ -856,7 +862,7 @@ Primeiro: R e Stata estimam o mesmo modelo de EA, com os mesmos números, porque
 
 Segundo: as diferenças vêm de convenções, que é preciso conhecer para não comparar coisas diferentes: o que cada programa chama de R², a correção de amostra finita do erro-padrão robusto e a distribuição de referência dos testes. A exceção é a falha na função auxiliar do Hausman no plm, que só apareceu na comparação com o Stata.
 
-Terceiro, a conclusão econométrica: o EA é atraente porque estima o retorno da educação, mas os dois testes de Hausman, convencional e robusto, rejeitam a hipótese central. Para as variáveis que mudam no tempo, eu ficaria com o EF, e leria o coeficiente de educ com cautela, provavelmente superestimado se a habilidade se relaciona com a escolaridade.
+Terceiro, a conclusão econométrica: o EA é atraente porque estima o retorno da educação, mas os dois testes de Hausman, convencional e robusto, rejeitam a hipótese adicional do EA. Isso coloca o EA sob suspeita, e o coeficiente de educ deve ser lido com cautela, provavelmente superestimado se a habilidade se relaciona com a escolaridade. Mas, como vimos na Aula 2, a rejeição não valida o EF: ele só é consistente se a exogeneidade estrita valer, o que exige não haver confundidores que variam no tempo nem causalidade reversa.
 :::
 
 ## Referências {.smaller}
