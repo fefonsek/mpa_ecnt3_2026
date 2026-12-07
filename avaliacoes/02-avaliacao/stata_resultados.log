@@ -1,0 +1,499 @@
+--------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  C:\Users\fpfon\OneDrive\Área de Trabalho\Desktop\Mestrado en Admini
+> stração\26.2\Econometria III\mpa_ecnt3_2026\seminario/stata_resultados.log
+  log type:  text
+ opened on:   7 Dec 2026, 12:25:50
+
+. 
+. use "dados/brutos/nls_panel.dta", clear
+
+. xtset id year
+       panel variable:  id (strongly balanced)
+        time variable:  year, 82 to 88, but with gaps
+                delta:  1 unit
+
+. xtdescribe
+
+      id:  1, 2, ..., 716                                    n =        716
+    year:  82, 83, ..., 88                                   T =          5
+           Delta(year) = 1 unit
+           Span(year)  = 7 periods
+           (id*year uniquely identifies each observation)
+
+Distribution of T_i:   min      5%     25%       50%       75%     95%     max
+                         5       5       5         5         5       5       5
+
+     Freq.  Percent    Cum. |  Pattern
+ ---------------------------+---------
+      716    100.00  100.00 |  11.1.11
+ ---------------------------+---------
+      716    100.00         |  XX.X.XX
+
+. 
+. * ----------------------------------------------------------
+. * 1. MQO agrupado
+. * ----------------------------------------------------------
+. regress lwage educ c.exper##c.exper c.tenure##c.tenure black south union
+
+      Source |       SS           df       MS      Number of obs   =     3,580
+-------------+----------------------------------   F(8, 3571)      =    215.50
+       Model |  251.535041         8  31.4418802   Prob > F        =    0.0000
+    Residual |  521.026187     3,571  .145904841   R-squared       =    0.3256
+-------------+----------------------------------   Adj R-squared   =    0.3241
+       Total |  772.561229     3,579  .215859522   Root MSE        =    .38197
+
+------------------------------------------------------------------------------
+       lwage |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+        educ |   .0714488   .0026894    26.57   0.000     .0661759    .0767217
+       exper |    .055685   .0086072     6.47   0.000     .0388096    .0725605
+             |
+     c.exper#|
+     c.exper |  -.0011475   .0003613    -3.18   0.002    -.0018559   -.0004392
+             |
+      tenure |     .01496   .0044073     3.39   0.001      .006319     .023601
+             |
+    c.tenure#|
+    c.tenure |   -.000486   .0002577    -1.89   0.059    -.0009913    .0000192
+             |
+       black |  -.1167139   .0157159    -7.43   0.000    -.1475269   -.0859008
+       south |  -.1060026   .0142008    -7.46   0.000    -.1338451     -.07816
+       union |   .1322432   .0149616     8.84   0.000     .1029091    .1615774
+       _cons |   .4766001   .0561559     8.49   0.000     .3664993    .5867008
+------------------------------------------------------------------------------
+
+. estimates store pool
+
+. 
+. * ----------------------------------------------------------
+. * 2. Efeitos fixos (educ e black sao omitidas por nao variarem no tempo)
+. * ----------------------------------------------------------
+. xtreg lwage c.exper##c.exper c.tenure##c.tenure south union, fe
+
+Fixed-effects (within) regression               Number of obs     =      3,580
+Group variable: id                              Number of groups  =        716
+
+R-sq:                                           Obs per group:
+     within  = 0.1430                                         min =          5
+     between = 0.1162                                         avg =        5.0
+     overall = 0.1170                                         max =          5
+
+                                                F(6,2858)         =      79.46
+corr(u_i, Xb)  = 0.0952                         Prob > F          =     0.0000
+
+------------------------------------------------------------------------------
+       lwage |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+       exper |   .0410831     .00662     6.21   0.000     .0281027    .0540636
+             |
+     c.exper#|
+     c.exper |  -.0004091   .0002733    -1.50   0.135     -.000945    .0001269
+             |
+      tenure |   .0139089   .0032778     4.24   0.000     .0074818    .0203361
+             |
+    c.tenure#|
+    c.tenure |  -.0008962   .0002059    -4.35   0.000    -.0012999   -.0004926
+             |
+       south |  -.0163224    .036149    -0.45   0.652    -.0872031    .0545584
+       union |   .0636972   .0142538     4.47   0.000     .0357485     .091646
+       _cons |   1.450034     .04014    36.12   0.000     1.371328     1.52874
+-------------+----------------------------------------------------------------
+     sigma_u |  .40231926
+     sigma_e |  .19511039
+         rho |  .80959194   (fraction of variance due to u_i)
+------------------------------------------------------------------------------
+F test that all u_i=0: F(715, 2858) = 19.66                  Prob > F = 0.0000
+
+. estimates store fe
+
+. 
+. * ----------------------------------------------------------
+. * 3. Efeitos aleatorios (Swamy-Arora, padrao do Stata) com theta
+. * ----------------------------------------------------------
+. xtreg lwage educ c.exper##c.exper c.tenure##c.tenure black south union, re the
+> ta
+
+Random-effects GLS regression                   Number of obs     =      3,580
+Group variable: id                              Number of groups  =        716
+
+R-sq:                                           Obs per group:
+     within  = 0.1411                                         min =          5
+     between = 0.3543                                         avg =        5.0
+     overall = 0.3191                                         max =          5
+
+                                                Wald chi2(8)      =     860.08
+corr(u_i, X)   = 0 (assumed)                    Prob > chi2       =     0.0000
+theta          = .74368295
+
+------------------------------------------------------------------------------
+       lwage |      Coef.   Std. Err.      z    P>|z|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+        educ |   .0732536   .0053308    13.74   0.000     .0628055    .0837017
+       exper |    .043617   .0063576     6.86   0.000     .0311563    .0560776
+             |
+     c.exper#|
+     c.exper |   -.000561   .0002626    -2.14   0.033    -.0010757   -.0000463
+             |
+      tenure |   .0141541   .0031666     4.47   0.000     .0079478    .0203605
+             |
+    c.tenure#|
+    c.tenure |  -.0007553   .0001947    -3.88   0.000     -.001137   -.0003737
+             |
+       black |  -.1167366   .0302087    -3.86   0.000    -.1759446   -.0575286
+       south |  -.0818117   .0224109    -3.65   0.000    -.1257363   -.0378871
+       union |   .0802353   .0132132     6.07   0.000     .0543379    .1061327
+       _cons |   .5339295   .0798828     6.68   0.000     .3773622    .6904969
+-------------+----------------------------------------------------------------
+     sigma_u |  .32904965
+     sigma_e |  .19511039
+         rho |  .73986872   (fraction of variance due to u_i)
+------------------------------------------------------------------------------
+
+. estimates store re
+
+. 
+. * Teste LM de Breusch-Pagan (efeitos aleatorios x MQO agrupado)
+. xttest0
+
+Breusch and Pagan Lagrangian multiplier test for random effects
+
+        lwage[id,t] = Xb + u[id] + e[id,t]
+
+        Estimated results:
+                         |       Var     sd = sqrt(Var)
+                ---------+-----------------------------
+                   lwage |   .2158595       .4646068
+                       e |   .0380681       .1951104
+                       u |   .1082737       .3290497
+
+        Test:   Var(u) = 0
+                             chibar2(01) =  3859.28
+                          Prob > chibar2 =   0.0000
+
+. 
+. * ----------------------------------------------------------
+. * 4. Teste de Hausman convencional e variantes
+. * ----------------------------------------------------------
+. hausman fe re
+
+                 ---- Coefficients ----
+             |      (b)          (B)            (b-B)     sqrt(diag(V_b-V_B))
+             |       fe           re         Difference          S.E.
+-------------+----------------------------------------------------------------
+       exper |    .0410831      .043617       -.0025338        .0018455
+     c.exper#|
+     c.exper |   -.0004091     -.000561        .0001519        .0000758
+      tenure |    .0139089     .0141541       -.0002452        .0008468
+    c.tenure#|
+    c.tenure |   -.0008962    -.0007553       -.0001409        .0000668
+       south |   -.0163224    -.0818117        .0654893        .0283637
+       union |    .0636972     .0802353       -.0165381        .0053462
+------------------------------------------------------------------------------
+                           b = consistent under Ho and Ha; obtained from xtreg
+            B = inconsistent under Ha, efficient under Ho; obtained from xtreg
+
+    Test:  Ho:  difference in coefficients not systematic
+
+                  chi2(6) = (b-B)'[(V_b-V_B)^(-1)](b-B)
+                          =       20.73
+                Prob>chi2 =      0.0021
+
+. hausman fe re, sigmamore
+
+                 ---- Coefficients ----
+             |      (b)          (B)            (b-B)     sqrt(diag(V_b-V_B))
+             |       fe           re         Difference          S.E.
+-------------+----------------------------------------------------------------
+       exper |    .0410831      .043617       -.0025338        .0018929
+     c.exper#|
+     c.exper |   -.0004091     -.000561        .0001519        .0000778
+      tenure |    .0139089     .0141541       -.0002452        .0008721
+    c.tenure#|
+    c.tenure |   -.0008962    -.0007553       -.0001409        .0000681
+       south |   -.0163224    -.0818117        .0654893        .0284567
+       union |    .0636972     .0802353       -.0165381        .0054225
+------------------------------------------------------------------------------
+                           b = consistent under Ho and Ha; obtained from xtreg
+            B = inconsistent under Ha, efficient under Ho; obtained from xtreg
+
+    Test:  Ho:  difference in coefficients not systematic
+
+                  chi2(6) = (b-B)'[(V_b-V_B)^(-1)](b-B)
+                          =       20.35
+                Prob>chi2 =      0.0024
+
+. hausman fe re, sigmaless
+
+                 ---- Coefficients ----
+             |      (b)          (B)            (b-B)     sqrt(diag(V_b-V_B))
+             |       fe           re         Difference          S.E.
+-------------+----------------------------------------------------------------
+       exper |    .0410831      .043617       -.0025338         .001889
+     c.exper#|
+     c.exper |   -.0004091     -.000561        .0001519        .0000776
+      tenure |    .0139089     .0141541       -.0002452        .0008704
+    c.tenure#|
+    c.tenure |   -.0008962    -.0007553       -.0001409        .0000679
+       south |   -.0163224    -.0818117        .0654893        .0283993
+       union |    .0636972     .0802353       -.0165381        .0054116
+------------------------------------------------------------------------------
+                           b = consistent under Ho and Ha; obtained from xtreg
+            B = inconsistent under Ha, efficient under Ho; obtained from xtreg
+
+    Test:  Ho:  difference in coefficients not systematic
+
+                  chi2(6) = (b-B)'[(V_b-V_B)^(-1)](b-B)
+                          =       20.44
+                Prob>chi2 =      0.0023
+
+. 
+. * ----------------------------------------------------------
+. * 5. Efeitos aleatorios com erros-padrao agrupados por trabalhadora
+. * ----------------------------------------------------------
+. xtreg lwage educ c.exper##c.exper c.tenure##c.tenure black south union, re vce
+> (cluster id)
+
+Random-effects GLS regression                   Number of obs     =      3,580
+Group variable: id                              Number of groups  =        716
+
+R-sq:                                           Obs per group:
+     within  = 0.1411                                         min =          5
+     between = 0.3543                                         avg =        5.0
+     overall = 0.3191                                         max =          5
+
+                                                Wald chi2(8)      =     721.58
+corr(u_i, X)   = 0 (assumed)                    Prob > chi2       =     0.0000
+
+                                   (Std. Err. adjusted for 716 clusters in id)
+------------------------------------------------------------------------------
+             |               Robust
+       lwage |      Coef.   Std. Err.      z    P>|z|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+        educ |   .0732536   .0053983    13.57   0.000     .0626731     .083834
+       exper |    .043617   .0075459     5.78   0.000     .0288273    .0584066
+             |
+     c.exper#|
+     c.exper |   -.000561   .0003068    -1.83   0.068    -.0011623    .0000404
+             |
+      tenure |   .0141541   .0039972     3.54   0.000     .0063197    .0219885
+             |
+    c.tenure#|
+    c.tenure |  -.0007553   .0002355    -3.21   0.001    -.0012169   -.0002938
+             |
+       black |  -.1167366   .0292834    -3.99   0.000     -.174131   -.0593422
+       south |  -.0818117    .028329    -2.89   0.004    -.1373356   -.0262878
+       union |   .0802353   .0154657     5.19   0.000      .049923    .1105476
+       _cons |   .5339295   .0820901     6.50   0.000     .3730359    .6948232
+-------------+----------------------------------------------------------------
+     sigma_u |  .32904965
+     sigma_e |  .19511039
+         rho |  .73986872   (fraction of variance due to u_i)
+------------------------------------------------------------------------------
+
+. estimates store re_rob
+
+. 
+. * ----------------------------------------------------------
+. * 6. Efeitos aleatorios por maxima verossimilhanca (comparacao)
+. * ----------------------------------------------------------
+. xtreg lwage educ c.exper##c.exper c.tenure##c.tenure black south union, mle
+
+Fitting constant-only model:
+Iteration 0:   log likelihood = -580.37217
+Iteration 1:   log likelihood = -580.37011
+
+Fitting full model:
+Iteration 0:   log likelihood =  -223.3244
+Iteration 1:   log likelihood = -206.93455
+Iteration 2:   log likelihood = -206.83133
+Iteration 3:   log likelihood = -206.83131
+
+Random-effects ML regression                    Number of obs     =      3,580
+Group variable: id                              Number of groups  =        716
+
+Random effects u_i ~ Gaussian                   Obs per group:
+                                                              min =          5
+                                                              avg =        5.0
+                                                              max =          5
+
+                                                LR chi2(8)        =     747.08
+Log likelihood  = -206.83131                    Prob > chi2       =     0.0000
+
+------------------------------------------------------------------------------
+       lwage |      Coef.   Std. Err.      z    P>|z|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+        educ |    .073258   .0053371    13.73   0.000     .0627976    .0837185
+       exper |   .0436036   .0063486     6.87   0.000     .0311606    .0560467
+             |
+     c.exper#|
+     c.exper |  -.0005602   .0002623    -2.14   0.033    -.0010743   -.0000461
+             |
+      tenure |   .0141533   .0031613     4.48   0.000     .0079572    .0203494
+             |
+    c.tenure#|
+    c.tenure |   -.000756   .0001945    -3.89   0.000    -.0011372   -.0003747
+             |
+       black |  -.1167755   .0302428    -3.86   0.000    -.1760503   -.0575006
+       south |  -.0816739   .0224516    -3.64   0.000    -.1256782   -.0376695
+       union |   .0801585   .0132157     6.07   0.000     .0542562    .1060608
+       _cons |   .5339368   .0799386     6.68   0.000     .3772601    .6906136
+-------------+----------------------------------------------------------------
+    /sigma_u |   .3301682   .0093909                       .312266    .3490967
+    /sigma_e |   .1951399   .0025818                      .1901447    .2002664
+         rho |   .7411148   .0122101                      .7166246    .7644618
+------------------------------------------------------------------------------
+LR test of sigma_u=0: chibar2(01) = 2846.14            Prob >= chibar2 = 0.000
+
+. estimates store re_mle
+
+. 
+. * ----------------------------------------------------------
+. * 7. Hausman robusto pela abordagem de Mundlak
+. * ----------------------------------------------------------
+. foreach v in exper exper2 tenure tenure2 south union {
+  2.     bysort id: egen m_`v' = mean(`v')
+  3. }
+
+. xtreg lwage educ exper exper2 tenure tenure2 black south union ///
+>       m_exper m_exper2 m_tenure m_tenure2 m_south m_union, re vce(cluster id)
+
+Random-effects GLS regression                   Number of obs     =      3,580
+Group variable: id                              Number of groups  =        716
+
+R-sq:                                           Obs per group:
+     within  = 0.1430                                         min =          5
+     between = 0.3655                                         avg =        5.0
+     overall = 0.3289                                         max =          5
+
+                                                Wald chi2(14)     =     837.67
+corr(u_i, X)   = 0 (assumed)                    Prob > chi2       =     0.0000
+
+                                   (Std. Err. adjusted for 716 clusters in id)
+------------------------------------------------------------------------------
+             |               Robust
+       lwage |      Coef.   Std. Err.      z    P>|z|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+        educ |   .0707723    .005565    12.72   0.000      .059865    .0816796
+       exper |   .0410832   .0082497     4.98   0.000     .0249141    .0572522
+      exper2 |  -.0004091   .0003303    -1.24   0.216    -.0010564    .0002383
+      tenure |   .0139089   .0042201     3.30   0.001     .0056376    .0221803
+     tenure2 |  -.0008962   .0002498    -3.59   0.000    -.0013858   -.0004066
+       black |  -.1215506   .0284242    -4.28   0.000     -.177261   -.0658402
+       south |  -.0163224   .0585456    -0.28   0.780    -.1310696    .0984248
+       union |   .0636972   .0168794     3.77   0.000     .0306141    .0967803
+     m_exper |   .0251093   .0222786     1.13   0.260    -.0185561    .0687746
+    m_exper2 |  -.0011974   .0009587    -1.25   0.212    -.0030764    .0006816
+    m_tenure |   .0026491   .0136713     0.19   0.846    -.0241461    .0294443
+   m_tenure2 |   .0004014   .0007718     0.52   0.603    -.0011112    .0019141
+     m_south |  -.0889949    .065233    -1.36   0.172    -.2168493    .0388595
+     m_union |   .0920383   .0415249     2.22   0.027      .010651    .1734256
+       _cons |   .4166885   .1101161     3.78   0.000     .2008649    .6325122
+-------------+----------------------------------------------------------------
+     sigma_u |  .32904965
+     sigma_e |  .19511039
+         rho |  .73986872   (fraction of variance due to u_i)
+------------------------------------------------------------------------------
+
+. test m_exper m_exper2 m_tenure m_tenure2 m_south m_union
+
+ ( 1)  m_exper = 0
+ ( 2)  m_exper2 = 0
+ ( 3)  m_tenure = 0
+ ( 4)  m_tenure2 = 0
+ ( 5)  m_south = 0
+ ( 6)  m_union = 0
+
+           chi2(  6) =   17.26
+         Prob > chi2 =    0.0084
+
+. 
+. * ----------------------------------------------------------
+. * 8. Tabela comparativa
+. * ----------------------------------------------------------
+. estimates table pool fe re re_rob re_mle, b(%9.4f) se(%9.4f) ///
+>     stats(N r2 r2_w r2_b r2_o sigma_u sigma_e rho)
+
+--------------------------------------------------------------------------
+    Variable |   pool         fe          re        re_rob      re_mle    
+-------------+------------------------------------------------------------
+_            |
+        educ |    0.0714                  0.0733      0.0733              
+             |    0.0027                  0.0053      0.0054              
+       exper |    0.0557      0.0411      0.0436      0.0436              
+             |    0.0086      0.0066      0.0064      0.0075              
+             |
+     c.exper#|
+     c.exper |   -0.0011     -0.0004     -0.0006     -0.0006              
+             |    0.0004      0.0003      0.0003      0.0003              
+             |
+      tenure |    0.0150      0.0139      0.0142      0.0142              
+             |    0.0044      0.0033      0.0032      0.0040              
+             |
+    c.tenure#|
+    c.tenure |   -0.0005     -0.0009     -0.0008     -0.0008              
+             |    0.0003      0.0002      0.0002      0.0002              
+             |
+       black |   -0.1167                 -0.1167     -0.1167              
+             |    0.0157                  0.0302      0.0293              
+       south |   -0.1060     -0.0163     -0.0818     -0.0818              
+             |    0.0142      0.0361      0.0224      0.0283              
+       union |    0.1322      0.0637      0.0802      0.0802              
+             |    0.0150      0.0143      0.0132      0.0155              
+       _cons |    0.4766      1.4500      0.5339      0.5339              
+             |    0.0562      0.0401      0.0799      0.0821              
+-------------+------------------------------------------------------------
+lwage        |
+        educ |                                                    0.0733  
+             |                                                    0.0053  
+       exper |                                                    0.0436  
+             |                                                    0.0063  
+             |
+     c.exper#|
+     c.exper |                                                   -0.0006  
+             |                                                    0.0003  
+             |
+      tenure |                                                    0.0142  
+             |                                                    0.0032  
+             |
+    c.tenure#|
+    c.tenure |                                                   -0.0008  
+             |                                                    0.0002  
+             |
+       black |                                                   -0.1168  
+             |                                                    0.0302  
+       south |                                                   -0.0817  
+             |                                                    0.0225  
+       union |                                                    0.0802  
+             |                                                    0.0132  
+       _cons |                                                    0.5339  
+             |                                                    0.0799  
+-------------+------------------------------------------------------------
+sigma_u      |
+       _cons |                                                    0.3302  
+             |                                                    0.0094  
+-------------+------------------------------------------------------------
+sigma_e      |
+       _cons |                                                    0.1951  
+             |                                                    0.0026  
+-------------+------------------------------------------------------------
+Statistics   |                                                            
+           N |      3580        3580        3580        3580        3580  
+          r2 |    0.3256      0.1430                                      
+        r2_w |                0.1430      0.1411      0.1411              
+        r2_b |                0.1162      0.3543      0.3543              
+        r2_o |                0.1170      0.3191      0.3191              
+     sigma_u |                0.4023      0.3290      0.3290      0.3302  
+     sigma_e |                0.1951      0.1951      0.1951      0.1951  
+         rho |                0.8096      0.7399      0.7399      0.7411  
+--------------------------------------------------------------------------
+                                                              legend: b/se
+
+. 
+. log close
+      name:  <unnamed>
+       log:  C:\Users\fpfon\OneDrive\Área de Trabalho\Desktop\Mestrado en Admini
+> stração\26.2\Econometria III\mpa_ecnt3_2026\seminario/stata_resultados.log
+  log type:  text
+ closed on:   7 Dec 2026, 12:25:51
+--------------------------------------------------------------------------------

@@ -1,0 +1,133 @@
+/* Identidade visual sóbria inspirada no IFMG Campus Formiga */
+:root {
+  --ifmg-verde: #2f9e41;
+  --ifmg-verde-escuro: #1f6b2c;
+  --ifmg-vermelho: #c8191e;
+  --cinza-texto: #2b2b2b;
+  --cinza-claro: #f2f5f2;
+}
+
+.reveal {
+  font-family: "Source Sans Pro", "Segoe UI", Helvetica, Arial, sans-serif;
+  color: var(--cinza-texto);
+  font-size: 30px;
+}
+
+.reveal h1, .reveal h2, .reveal h3 {
+  font-family: "Source Sans Pro", "Segoe UI", Helvetica, Arial, sans-serif;
+  color: var(--ifmg-verde-escuro);
+  font-weight: 600;
+  text-transform: none;
+}
+
+.reveal h2 {
+  font-size: 1.35em;
+  border-bottom: 3px solid var(--ifmg-verde);
+  padding-bottom: 0.15em;
+  margin-bottom: 0.6em;
+}
+
+.reveal .slide-number,
+.reveal .footer {
+  color: #6b6b6b;
+  font-size: 0.45em;
+}
+
+/* Capa */
+#title-slide {
+  text-align: left;
+  border-left: 10px solid var(--ifmg-verde);
+  padding-left: 1em;
+}
+#title-slide .title {
+  color: var(--ifmg-verde-escuro);
+  font-size: 1.9em;
+}
+#title-slide .subtitle {
+  color: var(--cinza-texto);
+  font-size: 1.05em;
+}
+#title-slide .quarto-title-author-name,
+#title-slide .date,
+#title-slide .institute {
+  font-size: 0.75em;
+  color: #555;
+}
+
+/* Números em destaque */
+.numero {
+  font-size: 2.2em;
+  font-weight: 700;
+  color: var(--ifmg-verde);
+  line-height: 1.05;
+}
+.numero-alerta {
+  font-size: 2.2em;
+  font-weight: 700;
+  color: var(--ifmg-vermelho);
+  line-height: 1.05;
+}
+.rotulo {
+  font-size: 0.7em;
+  color: #555;
+}
+.destaque { color: var(--ifmg-verde-escuro); font-weight: 700; }
+.alerta { color: var(--ifmg-vermelho); font-weight: 700; }
+.pequeno { font-size: 0.7em; }
+.fonte { font-size: 0.5em; color: #777; }
+
+.caixa {
+  background: var(--cinza-claro);
+  border-left: 6px solid var(--ifmg-verde);
+  padding: 0.4em 0.8em;
+  margin: 0.4em 0;
+}
+.caixa-alerta {
+  background: #fbefef;
+  border-left: 6px solid var(--ifmg-vermelho);
+  padding: 0.4em 0.8em;
+  margin: 0.4em 0;
+}
+
+/* Tabelas */
+.reveal table {
+  font-size: 0.74em;
+  border-collapse: collapse;
+  margin: 0 auto;
+}
+.reveal table th {
+  background: var(--ifmg-verde);
+  color: #fff;
+  font-weight: 600;
+  border: none;
+}
+.reveal table td {
+  border-bottom: 1px solid #ddd;
+}
+.reveal table tr:nth-child(even) td { background: #f7f9f7; }
+
+/* Código */
+.reveal pre code {
+  font-size: 0.62em;
+  line-height: 1.3;
+  max-height: 520px;
+}
+
+/* Divisores de seção */
+.reveal .secao h2 {
+  color: #ffffff;
+  border-bottom: none;
+  font-size: 2.4em;
+  margin-bottom: 0.2em;
+}
+.reveal .secao p {
+  color: #e8f3ea;
+  font-size: 1.1em;
+}
+
+.reveal .tabela-variaveis table { font-size: 0.66em; width: 92%; }
+.reveal .tabela-variaveis td, .reveal .tabela-variaveis th { padding: 0.28em 0.6em; }
+
+.reveal .siglas { font-size: 0.82em; }
+.reveal .siglas ul { margin: 0.2em 0 0 1em; }
+.reveal .siglas li { margin: 0.05em 0; }
