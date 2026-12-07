@@ -150,25 +150,45 @@ Divido em três partes. Primeiro, o que é o modelo de EA e qual hipótese ele e
 
 ## Pergunta e dados
 
+::: {.caixa}
+**O que explica as diferenças de salário entre trabalhadoras?**
+
+E quanto disso vem de características que **não observamos**, como habilidade e motivação?
+:::
+
+<br>
+
 :::: {.columns}
 ::: {.column width="33%"}
 [716]{.numero}
 
-[trabalhadoras]{.rotulo}
+[trabalhadoras norte-americanas]{.rotulo}
 :::
 ::: {.column width="33%"}
 [5]{.numero}
 
-[anos: 82, 83, 85, 87, 88]{.rotulo}
+[anos: 1982, 83, 85, 87 e 88]{.rotulo}
 :::
 ::: {.column width="33%"}
 [3.580]{.numero}
 
-[observações, painel balanceado]{.rotulo}
+[observações (716 × 5), painel balanceado]{.rotulo}
 :::
 ::::
 
 <br>
+
+[Fonte: National Longitudinal Survey (NLS), base `nls_panel` (Hill, Griffiths e Lim, 2018). Mesma especificação da Atividade 2.]{.fonte}
+
+::: {.notes}
+Antes do modelo, o contexto. A pergunta por trás da aplicação é: o que explica as diferenças de salário entre trabalhadoras? Por que uma mulher ganha mais do que outra? Parte da resposta está em coisas que observamos, como escolaridade, experiência e sindicalização. Mas parte está em coisas que não observamos, como habilidade, motivação e preferências. É justamente aí que entram os modelos de painel.
+
+Os dados vêm do National Longitudinal Survey, uma pesquisa americana que acompanha as mesmas pessoas ao longo do tempo. A base é a do livro do Hill, Griffiths e Lim, a mesma da Atividade 2: 716 mulheres observadas em cinco anos, de 1982 a 1988. Todas aparecem em todos os anos, então o painel é balanceado, com 716 vezes 5, ou 3.580 observações.
+
+A vantagem do painel é ver a mesma pessoa várias vezes. Isso permite separar o que é permanente na trabalhadora do que muda de um ano para o outro.
+:::
+
+## O modelo: uma equação de salários
 
 $$
 \begin{aligned}
@@ -177,16 +197,57 @@ $$
 \end{aligned}
 $$
 
-[Fonte: National Longitudinal Survey, base `nls_panel` (Hill, Griffiths e Lim, 2018). Mesma especificação da Atividade 2.]{.fonte}
+:::: {.columns}
+::: {.column width="50%"}
+::: {.caixa}
+**O que o modelo explica:** o salário por hora da trabalhadora $i$ no ano $t$, a partir de **capital humano** (estudo, experiência, tempo no emprego), **características pessoais**, **região** e **sindicalização**.
+:::
+:::
+::: {.column width="50%"}
+::: {.caixa}
+**Como ler:** salário em log, então
+
+$\beta \times 100 \approx$ variação % no salário
+
+para uma unidade a mais da variável, mantendo as demais constantes.
+:::
+:::
+::::
+
+[Equação de salários no estilo de Mincer (1974). Índices: $i$ = trabalhadora (1 a 716); $t$ = ano.]{.fonte}
 
 ::: {.notes}
-Os dados são do National Longitudinal Survey, usados no livro do Hill, Griffiths e Lim: 716 mulheres acompanhadas em 5 anos, 1982, 83, 85, 87 e 88. Todas aparecem em todos os anos, então o painel é balanceado: 716 vezes 5 dá 3.580 observações.
+O modelo é uma equação de salários, na tradição de Mincer. A ideia é explicar o salário por hora de cada trabalhadora em cada ano a partir de três grupos de fatores: o capital humano, que é estudo, experiência no mercado e tempo no emprego atual; características pessoais, aqui a raça; e o contexto, que é a região onde mora e se é sindicalizada.
 
-A variável dependente é o logaritmo do salário por hora. As explicativas são: educ, anos de estudo; exper, anos de experiência no mercado; tenure, anos no emprego atual; black, que indica se a trabalhadora é negra; south, se mora no Sul dos Estados Unidos; e union, se é sindicalizada. Os termos ao quadrado captam retornos decrescentes da experiência.
+O índice i identifica a trabalhadora, de 1 a 716, e o t identifica o ano.
 
-Como a variável dependente está em log, um coeficiente multiplicado por 100 é aproximadamente a variação percentual do salário.
+O salário entra em logaritmo. Isso tem duas vantagens: os coeficientes viram, aproximadamente, variações percentuais, e a distribuição de salários fica mais simétrica. Então, se o coeficiente de educ for 0,07, um ano a mais de estudo está associado a um salário cerca de 7% maior, mantendo o resto constante.
 
-Um detalhe importante: educ e black não mudam no tempo para cada mulher. Isso vai ser decisivo, porque o EF não consegue estimar essas duas variáveis e o EA consegue.
+A experiência e o tempo no emprego entram também ao quadrado para captar retornos decrescentes: o salário cresce com a experiência, mas cada ano a mais acrescenta um pouco menos.
+:::
+
+## As variáveis do modelo
+
+::: {.tabela-variaveis}
+| Termo | Significado | Muda no tempo? |
+|:---|:---|:---:|
+| `lwage` | log do salário por hora (variável dependente) | sim |
+| `educ` | anos de escolaridade | [não]{.alerta} |
+| `exper`, `exper²` | anos de experiência no mercado de trabalho | sim |
+| `tenure`, `tenure²` | anos no emprego atual | sim |
+| `black` | 1 se a trabalhadora é negra | [não]{.alerta} |
+| `south` | 1 se mora no Sul dos EUA | sim |
+| `union` | 1 se é sindicalizada | sim |
+| **uᵢ** | **efeito individual**: permanente e não observado (habilidade, motivação) | [não]{.alerta} |
+| **eᵢₜ** | **erro idiossincrático**: choques de cada ano (saúde, sorte, trabalho) | sim |
+:::
+
+::: {.notes}
+Aqui estão os termos um por um. A variável dependente é o log do salário por hora. Educ é anos de estudo. Exper é a experiência total no mercado de trabalho, e tenure é o tempo no emprego atual. Black, south e union são variáveis binárias, que valem 1 ou 0: se a trabalhadora é negra, se mora no Sul dos Estados Unidos e se é sindicalizada.
+
+Os dois últimos termos são o centro da apresentação. O u_i é o efeito individual: tudo o que é permanente na trabalhadora e que não aparece nos dados, como habilidade, motivação ou preferências. Ele tem só o índice i, porque não muda no tempo. O e_it é o erro idiossincrático: os choques que mudam de um ano para outro, como um problema de saúde, sorte ou uma mudança no trabalho.
+
+Reparem na última coluna. Educ e black, assim como o u_i, não mudam no tempo para cada mulher neste período. Isso vai ser decisivo: o modelo de efeitos fixos elimina tudo o que é constante no tempo e, por isso, não consegue estimar educ e black. O modelo de efeitos aleatórios consegue. Os modelos de painel diferem justamente em como tratam o u_i.
 :::
 
 ## O modelo de efeitos aleatórios (EA)
@@ -217,7 +278,7 @@ $$\text{corr}(v_{it}, v_{is}) = \rho = \frac{\sigma_u^2}{\sigma_u^2 + \sigma_e^2
 ::::
 
 ::: {.notes}
-O erro do modelo tem duas partes. O u_i é tudo o que é permanente na trabalhadora e não observamos: habilidade, motivação, preferências. O e_it é o choque que muda de ano para ano. A soma dos dois é o erro composto, v_it.
+Como vimos, o erro do modelo tem duas partes: o u_i, permanente, e o e_it, que muda a cada ano. A soma dos dois é o erro composto, v_it. A questão é o que fazer com o u_i.
 
 O EF trata o u_i como um parâmetro de cada pessoa e o elimina. O EA trata o u_i como uma variável aleatória, um sorteio de uma população, e o deixa no erro.
 
@@ -787,6 +848,8 @@ CROISSANT, Y.; MILLO, G. Panel data econometrics in R: the plm package. *Journal
 HAUSMAN, J. A. Specification tests in econometrics. *Econometrica*, v. 46, n. 6, p. 1251–1271, 1978.
 
 HILL, R. C.; GRIFFITHS, W. E.; LIM, G. C. *Principles of econometrics*. 5. ed. Hoboken: Wiley, 2018.
+
+MINCER, J. *Schooling, experience, and earnings*. New York: National Bureau of Economic Research, 1974.
 
 MUNDLAK, Y. On the pooling of time series and cross section data. *Econometrica*, v. 46, n. 1, p. 69–85, 1978.
 

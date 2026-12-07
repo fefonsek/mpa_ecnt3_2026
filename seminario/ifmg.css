@@ -124,3 +124,6 @@
   color: #e8f3ea;
   font-size: 1.1em;
 }
+
+.reveal .tabela-variaveis table { font-size: 0.66em; width: 92%; }
+.reveal .tabela-variaveis td, .reveal .tabela-variaveis th { padding: 0.28em 0.6em; }
