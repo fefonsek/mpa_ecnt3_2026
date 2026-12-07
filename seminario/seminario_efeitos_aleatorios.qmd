@@ -883,6 +883,8 @@ Primeiro: R e Stata estimam o mesmo modelo de EA, com os mesmos números, porque
 Segundo: as diferenças vêm de convenções, que é preciso conhecer para não comparar coisas diferentes: o que cada programa chama de R², a correção de amostra finita do erro-padrão robusto e a distribuição de referência dos testes. A exceção é a falha na função auxiliar do Hausman no plm, que só apareceu na comparação com o Stata.
 
 Terceiro, a conclusão econométrica: o EA é atraente porque estima o retorno da educação, mas os dois testes de Hausman, convencional e robusto, rejeitam a hipótese adicional do EA. Isso coloca o EA sob suspeita, e o coeficiente de educ deve ser lido com cautela, provavelmente superestimado se a habilidade se relaciona com a escolaridade. Mas, como vimos na Aula 2, a rejeição não valida o EF: ele só é consistente se a exogeneidade estrita valer, o que exige não haver confundidores que variam no tempo nem causalidade reversa.
+
+Para fechar, uma reflexão pessoal. Fazer essa comparação entre R e Stata me ajudou a entender o que cada programa faz por trás dos comandos, mas também me mostrou o quanto ainda preciso aprofundar. Os procedimentos de estimação e de inferência, como a estimação dos componentes de variância, as correções dos erros-padrão e a construção dos testes, são bastante abstratos, e quero continuar estudando, principalmente pelo Wooldridge e pelo Baltagi, para fixar melhor esses conceitos e aplicá-los com mais segurança na minha pesquisa.
 :::
 
 ## Referências {.smaller}
