@@ -406,7 +406,11 @@ tabela <- data.frame(
 kable(tabela, align = "lrrr")
 ```
 
-[Erros-padrão convencionais entre parênteses. Coeficientes e erros-padrão **idênticos** no Stata (`regress`, `xtreg, fe`, `xtreg, re`).]{.fonte}
+::: {.caixa .pequeno}
+**Entre parênteses:** erros-padrão **convencionais**, calculados supondo as hipóteses do modelo (sem correção robusta; os robustos aparecem na "Diferença 2").
+
+**R × Stata:** valores calculados no R. Os mesmos três modelos no Stata (`regress`, `xtreg, fe` e `xtreg, re`) deram coeficientes e erros-padrão **exatamente iguais**.
+:::
 
 ::: {.notes}
 Aqui estão os três estimadores lado a lado, com o erro-padrão entre parênteses. Conferi linha a linha: os coeficientes e erros-padrão são idênticos no Stata.

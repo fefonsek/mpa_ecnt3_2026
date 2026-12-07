@@ -1444,7 +1444,10 @@ display:block!important;
 </table>
 </div>
 </div>
-<p><span class="fonte">Erros-padrão convencionais entre parênteses. Coeficientes e erros-padrão <strong>idênticos</strong> no Stata (<code>regress</code>, <code>xtreg, fe</code>, <code>xtreg, re</code>).</span></p>
+<div class="caixa pequeno">
+<p><strong>Entre parênteses:</strong> erros-padrão <strong>convencionais</strong>, calculados supondo as hipóteses do modelo (sem correção robusta; os robustos aparecem na “Diferença 2”).</p>
+<p><strong>R × Stata:</strong> valores calculados no R. Os mesmos três modelos no Stata (<code>regress</code>, <code>xtreg, fe</code> e <code>xtreg, re</code>) deram coeficientes e erros-padrão <strong>exatamente iguais</strong>.</p>
+</div>
 <aside class="notes">
 <p>Aqui estão os três estimadores lado a lado, com o erro-padrão entre parênteses. Conferi linha a linha: os coeficientes e erros-padrão são idênticos no Stata.</p>
 <p>Como ler: no EA, o coeficiente de educ é 0,073. Cada ano a mais de estudo está associado a um salário cerca de 7,3% maior, mantendo o resto constante. O de union é 0,080: ser sindicalizada está associado a um salário cerca de 8% maior.</p>
