@@ -1,0 +1,802 @@
+---
+title: "Modelos de Efeitos Aleatórios"
+subtitle: "Estimação e comparação em R e Stata"
+author: "Felipe Fonseca"
+institute: "Econometria III | Prof. Dr. Washington S. da Silva | PPGA IFMG Campus Formiga"
+date: "2026-12-07"
+date-format: "DD/MM/YYYY"
+lang: pt-BR
+format:
+  revealjs:
+    theme: default
+    css: ifmg.css
+    slide-number: true
+    footer: "Econometria III | Avaliação A2 | Felipe Fonseca"
+    embed-resources: true
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: none
+    code-overflow: wrap
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+
+# Pacotes usados na análise.
+library(plm)
+library(POE5Rdata)
+library(sandwich)
+library(nlme)
+library(ggplot2)
+library(knitr)
+
+options(scipen = 999)
+
+# Formata números com vírgula decimal.
+fmt <- function(x, d = 4) {
+  formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+}
+
+# Dados da Atividade 2: National Longitudinal Survey (POE5).
+data("nls_panel", package = "POE5Rdata")
+nls_painel <- pdata.frame(nls_panel, index = c("id", "year"))
+
+# Especificações: completa (MQO e EA) e só com variáveis que mudam no tempo (EF).
+f_completa <- lwage ~ educ + exper + I(exper^2) + tenure + I(tenure^2) +
+  black + south + union
+f_tempo <- lwage ~ exper + I(exper^2) + tenure + I(tenure^2) + south + union
+
+modelo_pool <- plm(f_completa, data = nls_painel, model = "pooling")
+modelo_ef   <- plm(f_tempo, data = nls_painel, model = "within")
+modelo_ea   <- plm(f_completa, data = nls_painel, model = "random",
+                   random.method = "swar")
+
+comp <- ercomp(modelo_ea)
+sigma2_e <- comp$sigma2[["idios"]]
+sigma2_u <- comp$sigma2[["id"]]
+theta    <- comp$theta
+rho      <- sigma2_u / (sigma2_u + sigma2_e)
+
+# Testes.
+teste_lm <- plmtest(modelo_pool, type = "bp")
+teste_hausman <- phtest(modelo_ef, modelo_ea)
+
+# Resultados do Stata 14.2 (copiados de seminario/stata_resultados.log).
+stata <- list(
+  theta = 0.74368295, sigma_u = 0.32904965, sigma_e = 0.19511039,
+  rho = 0.73986872, wald = 860.08,
+  r2_w = 0.1411, r2_b = 0.3543, r2_o = 0.3191,
+  lm = 3859.28, hausman = 20.73, hausman_more = 20.35, hausman_less = 20.44,
+  ep_robusto = c(educ = 0.0053983, black = 0.0292834,
+                 south = 0.0283290, union = 0.0154657),
+  wald_robusto = 721.58, mundlak = 17.26,
+  mle_educ = 0.073258, mle_union = 0.0801585,
+  mle_sigma_u = 0.3301682, mle_rho = 0.7411148, mle_loglik = -206.83131
+)
+
+# Hausman robusto pela regressão de Mundlak (médias individuais + EP por cluster).
+variaveis_tempo <- c("exper", "exper2", "tenure", "tenure2", "south", "union")
+dados_mundlak <- nls_panel
+for (v in variaveis_tempo) {
+  dados_mundlak[[paste0("m_", v)]] <- ave(dados_mundlak[[v]], dados_mundlak$id)
+}
+painel_mundlak <- pdata.frame(dados_mundlak, index = c("id", "year"))
+f_mundlak <- as.formula(paste(
+  "lwage ~ educ + black +", paste(variaveis_tempo, collapse = " + "), "+",
+  paste0("m_", variaveis_tempo, collapse = " + ")
+))
+modelo_mundlak <- plm(f_mundlak, data = painel_mundlak, model = "random")
+wald_mundlak <- function(tipo) {
+  v <- vcovHC(modelo_mundlak, method = "arellano", type = tipo, cluster = "group")
+  i <- grep("^m_", names(coef(modelo_mundlak)))
+  b <- coef(modelo_mundlak)[i]
+  as.numeric(t(b) %*% solve(v[i, i]) %*% b)
+}
+mundlak_hc0 <- wald_mundlak("HC0")
+mundlak_sss <- wald_mundlak("sss")
+
+# Versão pronta do plm (método auxiliar), com e sem as variáveis fixas no tempo.
+f_aux <- lwage ~ educ + exper + exper2 + tenure + tenure2 + black + south + union
+f_aux_tempo <- lwage ~ exper + exper2 + tenure + tenure2 + south + union
+vcov_cluster <- function(x) vcovHC(x, method = "arellano", type = "HC0", cluster = "group")
+aux_completo <- phtest(f_aux, data = nls_painel, method = "aux", vcov = vcov_cluster)$statistic
+aux_tempo <- phtest(f_aux_tempo, data = nls_painel, method = "aux", vcov = vcov_cluster)$statistic
+
+# Mundlak sem educ e black, para comparar com a versão auxiliar.
+modelo_mundlak_tempo <- plm(
+  as.formula(paste("lwage ~", paste(variaveis_tempo, collapse = " + "), "+",
+                   paste0("m_", variaveis_tempo, collapse = " + "))),
+  data = painel_mundlak, model = "random"
+)
+v_t <- vcovHC(modelo_mundlak_tempo, method = "arellano", type = "HC0", cluster = "group")
+i_t <- grep("^m_", names(coef(modelo_mundlak_tempo)))
+mundlak_tempo <- as.numeric(t(coef(modelo_mundlak_tempo)[i_t]) %*%
+  solve(v_t[i_t, i_t]) %*% coef(modelo_mundlak_tempo)[i_t])
+```
+
+## Roteiro
+
+:::: {.columns}
+::: {.column width="33%"}
+### 1. O modelo
+Hipótese central e como o estimador funciona
+:::
+::: {.column width="33%"}
+### 2. A aplicação
+Salários de 716 trabalhadoras, 1982 a 1988
+:::
+::: {.column width="33%"}
+### 3. R × Stata
+O que coincide, o que difere e por quê
+:::
+::::
+
+<br>
+
+::: {.caixa .pequeno}
+**Siglas.** **EA**: efeitos aleatórios. **EF**: efeitos fixos. **MQO**: mínimos quadrados ordinários. **FGLS**: mínimos quadrados generalizados factíveis. **EP**: erro-padrão. **R²**: coeficiente de determinação.
+:::
+
+::: {.notes}
+Boa noite. Meu tema é o modelo de efeitos aleatórios, que vou abreviar como EA. Também vou usar EF para efeitos fixos e MQO para mínimos quadrados ordinários; MQO agrupado é a regressão comum, que empilha todas as observações como se fossem independentes.
+
+Divido em três partes. Primeiro, o que é o modelo de EA e qual hipótese ele exige. Depois, a aplicação com os dados da Atividade 2. Por fim, a parte central do trabalho: estimei tudo em R e em Stata e vou mostrar o que coincide, o que difere e por que difere.
+:::
+
+## Pergunta e dados
+
+:::: {.columns}
+::: {.column width="33%"}
+[716]{.numero}
+
+[trabalhadoras]{.rotulo}
+:::
+::: {.column width="33%"}
+[5]{.numero}
+
+[anos: 82, 83, 85, 87, 88]{.rotulo}
+:::
+::: {.column width="33%"}
+[3.580]{.numero}
+
+[observações, painel balanceado]{.rotulo}
+:::
+::::
+
+<br>
+
+$$
+\begin{aligned}
+\ln(\text{salário})_{it} = {} & \beta_1 + \beta_2\,\text{educ}_i + \beta_3\,\text{exper}_{it} + \beta_4\,\text{exper}^2_{it} + \beta_5\,\text{tenure}_{it} \\
+& + \beta_6\,\text{tenure}^2_{it} + \beta_7\,\text{black}_i + \beta_8\,\text{south}_{it} + \beta_9\,\text{union}_{it} + u_i + e_{it}
+\end{aligned}
+$$
+
+[Fonte: National Longitudinal Survey, base `nls_panel` (Hill, Griffiths e Lim, 2018). Mesma especificação da Atividade 2.]{.fonte}
+
+::: {.notes}
+Os dados são do National Longitudinal Survey, usados no livro do Hill, Griffiths e Lim: 716 mulheres acompanhadas em 5 anos, 1982, 83, 85, 87 e 88. Todas aparecem em todos os anos, então o painel é balanceado: 716 vezes 5 dá 3.580 observações.
+
+A variável dependente é o logaritmo do salário por hora. As explicativas são: educ, anos de estudo; exper, anos de experiência no mercado; tenure, anos no emprego atual; black, que indica se a trabalhadora é negra; south, se mora no Sul dos Estados Unidos; e union, se é sindicalizada. Os termos ao quadrado captam retornos decrescentes da experiência.
+
+Como a variável dependente está em log, um coeficiente multiplicado por 100 é aproximadamente a variação percentual do salário.
+
+Um detalhe importante: educ e black não mudam no tempo para cada mulher. Isso vai ser decisivo, porque o EF não consegue estimar essas duas variáveis e o EA consegue.
+:::
+
+## O modelo de efeitos aleatórios (EA)
+
+$$
+y_{it} = x_{it}'\beta + \underbrace{u_i + e_{it}}_{v_{it}\ \text{(erro composto)}}
+$$
+
+:::: {.columns}
+::: {.column width="50%"}
+::: {.caixa}
+**O que o EA supõe**
+
+$u_i$ é aleatório e
+
+$$E(u_i \mid X_i) = 0$$
+:::
+:::
+::: {.column width="50%"}
+::: {.caixa-alerta}
+**Consequência**
+
+Erros da mesma pessoa são correlacionados:
+
+$$\text{corr}(v_{it}, v_{is}) = \rho = \frac{\sigma_u^2}{\sigma_u^2 + \sigma_e^2}$$
+:::
+:::
+::::
+
+::: {.notes}
+O erro do modelo tem duas partes. O u_i é tudo o que é permanente na trabalhadora e não observamos: habilidade, motivação, preferências. O e_it é o choque que muda de ano para ano. A soma dos dois é o erro composto, v_it.
+
+O EF trata o u_i como um parâmetro de cada pessoa e o elimina. O EA trata o u_i como uma variável aleatória, um sorteio de uma população, e o deixa no erro.
+
+Isso traz duas consequências. A primeira é a hipótese central do EA: a média de u_i não pode depender das regressoras, E(u_i dado X) igual a zero. Em palavras: a habilidade não pode estar relacionada com educação, experiência ou sindicalização. Se estiver, o EA é inconsistente, ou seja, não converge para o valor verdadeiro nem com muitos dados.
+
+A segunda é que os erros da mesma pessoa ficam correlacionados entre os anos, porque todos carregam o mesmo u_i. Essa correlação é o rho: a parcela da variância do erro que é permanente. O MQO agrupado ignora essa correlação; o EA a usa para estimar com mais precisão.
+:::
+
+## Como o EA estima: a quase-diferença
+
+$$
+y_{it} - \theta\,\bar y_i = (x_{it} - \theta\,\bar x_i)'\beta + (v_{it} - \theta\,\bar v_i)
+\qquad\qquad
+\theta = 1 - \sqrt{\tfrac{\sigma_e^2}{T\sigma_u^2 + \sigma_e^2}}
+$$
+
+:::: {.columns}
+::: {.column width="33%"}
+[θ = 0]{.numero}
+
+[MQO agrupado]{.rotulo}
+:::
+::: {.column width="33%"}
+[0 < θ < 1]{.numero}
+
+[Efeitos aleatórios (FGLS)]{.rotulo}
+:::
+::: {.column width="33%"}
+[θ = 1]{.numero}
+
+[Efeitos fixos]{.rotulo}
+:::
+::::
+
+<br>
+
+[Swamy–Arora: $\hat\sigma_e^2$ vem da regressão *within*; $\hat\sigma_u^2$ vem da regressão *between*. Padrão no `plm` e no `xtreg, re`.]{.pequeno}
+
+::: {.notes}
+Como o EA estima na prática: ele transforma os dados e roda um MQO. A transformação subtrai de cada variável uma fração theta da média daquela pessoa. É a chamada quase-diferença.
+
+Isso é um estimador de mínimos quadrados generalizados, o GLS, que corrige a correlação entre os erros da mesma pessoa. Como as variâncias precisam ser estimadas antes, o nome técnico é FGLS, GLS factível.
+
+Se theta for zero, não subtraímos nada e voltamos ao MQO agrupado. Se theta for um, subtraímos a média inteira, que é exatamente a transformação do EF. O EA fica no meio. Pela fórmula, theta cresce quando a variância permanente, sigma u ao quadrado, é grande em relação à idiossincrática, ou quando há muitos períodos.
+
+Como sobra uma parte, 1 menos theta, da média de cada pessoa, a variação entre pessoas é preservada, e por isso o EA estima educ e black.
+
+As duas variâncias vêm do método de Swamy e Arora: a variância idiossincrática sai dos resíduos da regressão within, que só usa variação dentro de cada pessoa; a variância individual sai da regressão between, feita com as médias de cada pessoa. É o padrão tanto no plm quanto no Stata.
+:::
+
+## Componentes de variância nesta amostra
+
+:::: {.columns}
+::: {.column width="25%"}
+[`r fmt(sigma2_u, 3)`]{.numero}
+
+[$\hat\sigma_u^2$ (individual)]{.rotulo}
+:::
+::: {.column width="25%"}
+[`r fmt(sigma2_e, 3)`]{.numero}
+
+[$\hat\sigma_e^2$ (idiossincrático)]{.rotulo}
+:::
+::: {.column width="25%"}
+[`r fmt(rho, 2)`]{.numero}
+
+[$\hat\rho$: parcela permanente]{.rotulo}
+:::
+::: {.column width="25%"}
+[`r fmt(theta, 3)`]{.numero}
+
+[$\hat\theta$]{.rotulo}
+:::
+::::
+
+<br>
+
+::: {.caixa}
+**74%** da variância do erro é permanente (da pessoa). O EA remove **74,4%** da média individual: fica mais perto do EF do que do MQO.
+:::
+
+[R (`plm::ercomp`) e Stata (`xtreg, re theta`): θ = `r fmt(theta, 5)` × `r fmt(stata$theta, 5)`.]{.fonte}
+
+::: {.notes}
+Nesta amostra, a variância individual é 0,108 e a idiossincrática é 0,038: a parte permanente é quase três vezes maior.
+
+Rho de 0,74 significa que 74% da variação não explicada do salário é característica permanente da trabalhadora. Também é a correlação entre os erros de dois anos quaisquer da mesma pessoa.
+
+Theta: 1 menos a raiz de 0,038 dividido por 5 vezes 0,108 mais 0,038. Isso dá 1 menos a raiz de 0,066, ou 1 menos 0,256, que é 0,744. O EA subtrai 74% da média individual, então fica mais perto do EF do que do MQO agrupado.
+
+O R e o Stata dão exatamente o mesmo theta, até a quinta casa.
+:::
+
+## Resultados: MQO × EF × EA
+
+```{r}
+#| label: tabela-resultados
+
+termos <- c("educ", "exper", "I(exper^2)", "tenure", "I(tenure^2)",
+            "black", "south", "union")
+rotulos <- c("educ", "exper", "exper²", "tenure", "tenure²",
+             "black", "south", "union")
+
+linha <- function(modelo, termo) {
+  b <- coef(modelo)
+  s <- sqrt(diag(vcov(modelo)))
+  if (!termo %in% names(b)) return("não identificado")
+  paste0(fmt(b[[termo]]), " (", fmt(s[[termo]]), ")")
+}
+
+tabela <- data.frame(
+  Variável = rotulos,
+  `MQO agrupado` = sapply(termos, linha, modelo = modelo_pool),
+  `Efeitos fixos` = sapply(termos, linha, modelo = modelo_ef),
+  `Efeitos aleatórios` = sapply(termos, linha, modelo = modelo_ea),
+  check.names = FALSE, row.names = NULL
+)
+kable(tabela, align = "lrrr")
+```
+
+[Erros-padrão convencionais entre parênteses. Coeficientes e erros-padrão **idênticos** no Stata (`regress`, `xtreg, fe`, `xtreg, re`).]{.fonte}
+
+::: {.notes}
+Aqui estão os três estimadores lado a lado, com o erro-padrão entre parênteses. Conferi linha a linha: os coeficientes e erros-padrão são idênticos no Stata.
+
+Como ler: no EA, o coeficiente de educ é 0,073. Cada ano a mais de estudo está associado a um salário cerca de 7,3% maior, mantendo o resto constante. O de union é 0,080: ser sindicalizada está associado a um salário cerca de 8% maior.
+
+Três pontos de destaque. Primeiro, o EF não estima educ nem black, porque elas não variam no tempo. Segundo, o EA estima, com retorno da educação parecido com o do MQO. Terceiro, o prêmio sindical cai de 13% no MQO agrupado para 8% no EA e 6% no EF: quando controlamos as características permanentes, a associação diminui.
+:::
+
+## O EA fica entre o MQO e o EF
+
+```{r}
+#| label: grafico-coeficientes
+#| fig-width: 11
+#| fig-height: 4.6
+
+ic <- function(modelo, nome, termo) {
+  b <- coef(modelo)[[termo]]
+  s <- sqrt(diag(vcov(modelo)))[[termo]]
+  data.frame(Estimador = nome, Variável = termo, b = b,
+             lo = b - 1.96 * s, hi = b + 1.96 * s)
+}
+dados_fig <- do.call(rbind, lapply(c("union", "south"), function(v) rbind(
+  ic(modelo_pool, "MQO agrupado", v),
+  ic(modelo_ea, "Efeitos aleatórios", v),
+  ic(modelo_ef, "Efeitos fixos", v)
+)))
+dados_fig$Estimador <- factor(dados_fig$Estimador,
+  levels = c("Efeitos fixos", "Efeitos aleatórios", "MQO agrupado"))
+
+ggplot(dados_fig, aes(x = b, y = Estimador, colour = Estimador)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey60") +
+  geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.2, linewidth = 1) +
+  geom_point(size = 3.5) +
+  facet_wrap(~ Variável, scales = "free_x") +
+  scale_colour_manual(values = c("#c8191e", "#2f9e41", "#555555")) +
+  labs(x = "Coeficiente e IC de 95%", y = NULL) +
+  theme_minimal(base_size = 17) +
+  theme(legend.position = "none", strip.text = element_text(face = "bold"))
+```
+
+::: {.notes}
+O gráfico mostra o coeficiente e o intervalo de confiança de 95% de union e south nos três estimadores.
+
+Nos dois casos, o EA fica entre o MQO agrupado e o EF, e mais perto do EF, como o theta de 0,74 indicava.
+
+Em south a diferença é grande: no EF o coeficiente quase desaparece e o intervalo é largo. Isso acontece porque o EF só aprende com quem muda de região, e só cerca de 4% das mulheres mudam no período.
+
+Essas diferenças entre EF e EA são exatamente o que o teste de Hausman vai avaliar daqui a dois slides.
+:::
+
+## EA ou MQO agrupado? Teste LM
+
+:::: {.columns}
+::: {.column width="45%"}
+$H_0: \sigma_u^2 = 0$
+
+<br>
+
+[`r fmt(teste_lm$statistic, 0)`]{.numero}
+
+[LM de Breusch–Pagan, p < 0,001]{.rotulo}
+:::
+::: {.column width="55%"}
+::: {.caixa}
+Existe heterogeneidade individual relevante.
+
+O MQO agrupado ignora a correlação dos erros dentro de cada pessoa: os erros-padrão convencionais do MQO estão **subestimados** (educ: 0,0027 no MQO × 0,0053 no EA).
+:::
+:::
+::::
+
+[R: `plmtest(..., type = "bp")`. Stata: `xttest0` (χ̄² = `r fmt(stata$lm, 2)`).]{.fonte}
+
+::: {.notes}
+Antes de comparar EA com EF, a primeira pergunta é se precisamos de um modelo de painel. O teste LM, de multiplicador de Lagrange, de Breusch e Pagan, testa se a variância individual é zero. Se for zero, não existe u_i e o MQO agrupado bastaria.
+
+O teste usa só os resíduos do MQO agrupado e verifica se os resíduos da mesma pessoa andam juntos. A estatística é 3.859, contra um valor crítico de 3,84 a 5%. Rejeitamos com muita folga.
+
+Consequência prática: o MQO agrupado trata as 3.580 observações como independentes, quando na verdade são 716 pessoas observadas cinco vezes. Por isso ele subestima os erros-padrão: o de educ dobra quando passamos para o EA, de 0,0027 para 0,0053.
+:::
+
+## EA ou EF? Teste de Hausman
+
+:::: {.columns}
+::: {.column width="45%"}
+$H_0: E(u_i \mid X_i) = 0$
+
+<br>
+
+[`r fmt(teste_hausman$statistic, 2)`]{.numero-alerta}
+
+[χ²(6), p = `r fmt(teste_hausman$p.value, 4)`]{.rotulo}
+:::
+::: {.column width="55%"}
+::: {.caixa-alerta}
+Rejeita $H_0$: as diferenças entre EF e EA nos 6 coeficientes comuns são sistemáticas.
+
+A hipótese central do EA fica em dúvida.
+:::
+
+[Ressalva: o teste convencional supõe que o EA é **eficiente** (erros homocedásticos e sem correlação serial).]{.pequeno}
+:::
+::::
+
+[R: `phtest(modelo_ef, modelo_ea)`. Stata: `hausman fe re`. Mesmo valor nos dois.]{.fonte}
+
+::: {.notes}
+Agora, EA ou EF. A lógica do teste de Hausman: se a hipótese do EA for verdadeira, os dois estimadores são consistentes e devem dar resultados parecidos, sendo o EA mais preciso. Se for falsa, só o EF continua consistente, e os dois se afastam.
+
+O teste mede a distância entre os coeficientes dos dois, ponderada pela variância dessa diferença. São 6 graus de liberdade porque há 6 coeficientes que os dois estimam: exper, exper ao quadrado, tenure, tenure ao quadrado, south e union.
+
+A estatística é 20,73, contra um valor crítico de 12,59 a 5%. Rejeitamos: a hipótese central do EA fica em dúvida.
+
+A ressalva: o teste convencional supõe que o EA é eficiente, o que exige erros homocedásticos e sem correlação serial. Se isso falhar, o teste pode errar. Por isso, mais adiante, mostro a versão robusta, e é nela que aparece a diferença mais interessante entre R e Stata.
+:::
+
+## R × Stata {.secao .center background-color="#1f6b2c"}
+
+O que coincide, o que difere e por quê
+
+::: {.notes}
+Agora a parte central do trabalho: estimei tudo nos dois programas e vou mostrar onde eles concordam, onde não concordam e por quê.
+:::
+
+## Os comandos lado a lado
+
+:::: {.columns}
+::: {.column width="50%"}
+**R (`plm`)**
+
+```r
+p  <- pdata.frame(nls_panel, index = c("id", "year"))
+ea <- plm(lwage ~ educ + exper + I(exper^2) + tenure +
+            I(tenure^2) + black + south + union,
+          data = p, model = "random")
+plmtest(pool, type = "bp")
+phtest(ef, ea)
+```
+:::
+::: {.column width="50%"}
+**Stata 14.2 (`xtreg`)**
+
+```stata
+xtset id year
+xtreg lwage educ c.exper##c.exper c.tenure##c.tenure ///
+      black south union, re theta
+xttest0
+estimates store re
+hausman fe re
+```
+:::
+::::
+
+:::: {.columns .pequeno}
+::: {.column width="50%"}
+::: {.caixa}
+**R: objetos e funções.** O resultado fica num objeto (`ea <-`) que é passado a outras funções. Modelo como fórmula (`y ~ x`); o quadrado exige `I(exper^2)`. O painel é declarado na base (`pdata.frame`).
+:::
+:::
+::: {.column width="50%"}
+::: {.caixa}
+**Stata: comandos sobre a base ativa.** Sintaxe `comando y x, opções`. O painel é declarado uma vez (`xtset`). `c.exper##c.exper` gera exper e exper². Testes agem sobre a última estimação ou as guardadas (`estimates store`).
+:::
+:::
+::::
+
+::: {.notes}
+Os dois programas fazem a mesma coisa, mas com lógicas diferentes de linguagem.
+
+No R, tudo é objeto. O pdata.frame cria uma base que já sabe quem é o indivíduo e quem é o tempo. O resultado do plm é guardado num objeto, aqui chamado ea, e depois passo esse objeto para outras funções, como o phtest ou o vcovHC. O modelo é escrito como fórmula, com o til separando y das explicativas, e o quadrado precisa do I, porque dentro de uma fórmula o circunflexo tem outro significado.
+
+No Stata, existe uma base na memória e uma sequência de comandos. A sintaxe é sempre comando, variáveis, vírgula, opções. O xtset declara o painel uma única vez e todos os comandos xt passam a usá-lo. O c.exper##c.exper é a notação de variáveis de fator: cria exper e o produto de exper por ela mesma, ou seja, o quadrado. Os testes, como xttest0, agem sobre a última estimação; para comparar modelos, guardo cada um com estimates store, como faço no Hausman.
+
+Em resumo: o R é orientado a objetos e funções; o Stata é orientado a comandos sobre a base ativa. Os dois usam Swamy e Arora por padrão.
+:::
+
+## O que coincide exatamente
+
+```{r}
+#| label: tabela-coincide
+
+b_ea <- coef(modelo_ea)
+s_ea <- sqrt(diag(vcov(modelo_ea)))
+wald_r <- as.numeric(t(b_ea[-1]) %*% solve(vcov(modelo_ea)[-1, -1]) %*% b_ea[-1])
+
+coincide <- data.frame(
+  Item = c("Coeficiente de educ", "Erro-padrão de educ", "Coeficiente de union",
+           "θ", "σᵤ", "σₑ", "ρ", "Wald χ²(8)", "Hausman χ²(6)"),
+  R = c(fmt(b_ea[["educ"]], 7), fmt(s_ea[["educ"]], 7), fmt(b_ea[["union"]], 7),
+        fmt(theta, 5), fmt(sqrt(sigma2_u), 5), fmt(sqrt(sigma2_e), 5),
+        fmt(rho, 5), fmt(wald_r, 2), fmt(teste_hausman$statistic, 2)),
+  Stata = c("0,0732536", "0,0053308", "0,0802353",
+            fmt(stata$theta, 5), fmt(stata$sigma_u, 5), fmt(stata$sigma_e, 5),
+            fmt(stata$rho, 5), fmt(stata$wald, 2), fmt(stata$hausman, 2))
+)
+kable(coincide, align = "lrr")
+```
+
+::: {.caixa}
+Mesmo estimador (FGLS com Swamy–Arora) + painel balanceado = **mesmo resultado**.
+:::
+
+::: {.notes}
+Tudo o que é estimação bate até a sétima casa decimal: coeficientes, erros-padrão, theta, as duas variâncias, o rho, o teste de Wald de significância conjunta e o Hausman convencional.
+
+Isso confirma que os dois programas implementam o mesmo estimador: FGLS com Swamy e Arora. Ajuda também o painel ser balanceado: com número diferente de anos por pessoa, cada indivíduo teria seu próprio theta, e os programas poderiam diferir em ajustes de graus de liberdade.
+
+As diferenças aparecem em quatro lugares, que vou mostrar a seguir: no R², nos erros-padrão robustos, nas distribuições de referência dos testes e no Hausman robusto.
+:::
+
+## Diferença 1: o R² (coeficiente de determinação)
+
+```{r}
+#| label: r2
+
+# Reproduz no R os três R² que o Stata reporta.
+X <- model.matrix(modelo_ea, model = "pooling")
+y <- nls_panel$lwage
+yhat <- as.numeric(X %*% coef(modelo_ea))
+id <- nls_panel$id
+r2_overall <- cor(y, yhat)^2
+r2_between <- cor(tapply(y, id, mean), tapply(yhat, id, mean))^2
+r2_within  <- cor(y - ave(y, id), yhat - ave(yhat, id))^2
+r2_plm <- summary(modelo_ea)$r.squared[["rsq"]]
+
+tabela_r2 <- data.frame(
+  `R²` = c("Regressão transformada", "within", "between", "overall"),
+  `R (plm)` = c(fmt(r2_plm), "não reporta", "não reporta", "não reporta"),
+  `R (reproduzido)` = c("", fmt(r2_within), fmt(r2_between), fmt(r2_overall)),
+  Stata = c("não reporta", fmt(stata$r2_w), fmt(stata$r2_b), fmt(stata$r2_o)),
+  check.names = FALSE
+)
+kable(tabela_r2, align = "lrrr")
+```
+
+:::: {.columns}
+::: {.column width="50%"}
+[**plm**: R² do MQO nos dados **quase-diferenciados** (após subtrair θ × média).]{.pequeno}
+:::
+::: {.column width="50%"}
+[**Stata**: corr² entre $y$ e $x'\hat\beta$ nos dados **originais**. *Within*: variação ao longo do tempo dentro de cada pessoa. *Between*: diferenças entre as médias das pessoas. *Overall*: tudo junto.]{.pequeno}
+:::
+::::
+
+::: {.notes}
+O R² é o coeficiente de determinação: a parcela da variação da variável dependente que o modelo explica. No MQO comum ele é único. No painel, a variação do salário tem duas dimensões: a variação dentro de cada pessoa ao longo dos anos, chamada within, e a variação entre pessoas, nas médias de cada uma, chamada between.
+
+O plm reporta 0,19: é o R² da regressão feita nos dados já transformados pela quase-diferença.
+
+O Stata reporta três, todos calculados com os dados originais. Ele calcula o valor previsto, x vezes beta estimado, e mede a correlação ao quadrado com o salário observado de três formas. Within: só com os desvios em relação à média de cada pessoa, 0,14; mede o quanto o modelo explica as mudanças de salário de uma mesma mulher ao longo do tempo. Between: só com as médias de cada pessoa, 0,35; mede o quanto explica as diferenças entre mulheres. Overall: com os dados brutos, 0,32.
+
+O between é mais alto porque educ e black explicam bem diferenças entre pessoas e não variam no tempo. Calculei os três no R e bati com o Stata. Nenhum está errado: são definições diferentes. E no EA o R² não serve para escolher modelo, porque o estimador não minimiza a soma dos quadrados dos resíduos originais.
+:::
+
+## Diferença 2: erros-padrão robustos
+
+```{r}
+#| label: ep-robusto
+
+v_hc0 <- vcovHC(modelo_ea, method = "arellano", type = "HC0", cluster = "group")
+v_sss <- vcovHC(modelo_ea, method = "arellano", type = "sss", cluster = "group")
+vars <- c("educ", "black", "south", "union")
+tabela_ep <- data.frame(
+  Variável = vars,
+  Convencional = fmt(s_ea[vars], 5),
+  `R: HC0` = fmt(sqrt(diag(v_hc0))[vars], 5),
+  `R: sss` = fmt(sqrt(diag(v_sss))[vars], 5),
+  `Stata: vce(cluster id)` = fmt(stata$ep_robusto[vars], 5),
+  check.names = FALSE, row.names = NULL
+)
+kable(tabela_ep, align = "lrrrr")
+```
+
+$$
+\hat V_{\text{Stata}} = \frac{G}{G-1}\cdot\frac{N-1}{N-K}\,\hat V_{\text{HC0}}
+= \frac{716}{715}\cdot\frac{3.579}{3.571}\,\hat V_{\text{HC0}}
+$$
+
+[Efeito: erro-padrão multiplicado por **1,0018**.]{.pequeno}
+
+[Wald robusto: R (HC0) = 724,20 × Stata = 721,58. Com `type = "sss"`, o R reproduz o Stata.]{.fonte}
+
+::: {.notes}
+O erro-padrão agrupado por trabalhadora, ou cluster, permite que os erros da mesma pessoa sejam correlacionados de qualquer forma e tenham variâncias diferentes. É a forma de proteger a inferência quando a estrutura do EA não é perfeita.
+
+O padrão do R, chamado HC0, não faz correção de amostra finita. O Stata multiplica a variância por G sobre G menos 1, em que G é o número de grupos, 716, e por N menos 1 sobre N menos K, em que N são as 3.580 observações e K os 9 parâmetros. O erro-padrão aumenta 0,18%.
+
+No plm, a opção type igual a sss, de Stata small sample, aplica a mesma correção e reproduz o Stata até a última casa.
+
+Aqui a diferença é irrelevante, porque há 716 grupos. Com poucos grupos, por exemplo 20 empresas, essa correção poderia mudar a conclusão de um teste.
+:::
+
+## Diferença 3: distribuições de referência dos testes
+
+:::: {.columns}
+::: {.column width="50%"}
+**Teste LM**
+
+- R: χ²(1) = `r fmt(teste_lm$statistic, 2)`
+- Stata: χ̄²(01) = `r fmt(stata$lm, 2)`
+
+[Mesmo valor, mas o Stata usa a **mistura** ½χ²(0) + ½χ²(1), porque $\sigma_u^2 \geq 0$ é um teste unilateral na fronteira. O valor-p cai pela metade.]{.pequeno}
+:::
+::: {.column width="50%"}
+**Hausman no Stata**
+
+- padrão: `r fmt(stata$hausman, 2)`
+- `sigmamore`: `r fmt(stata$hausman_more, 2)`
+- `sigmaless`: `r fmt(stata$hausman_less, 2)`
+
+[As opções usam o **mesmo** $\hat\sigma_e^2$ nas duas matrizes, o que garante $V_{EF} - V_{EA}$ positiva definida. O `phtest` só tem a versão padrão.]{.pequeno}
+:::
+::::
+
+<br>
+
+::: {.caixa}
+Testes e estatísticas **z** no EA: os dois programas usam a normal (inferência assintótica do FGLS).
+:::
+
+::: {.notes}
+Uma diferença mais sutil: a distribuição usada para calcular o valor-p.
+
+No teste LM, a estatística é a mesma, 3.859. Mas a hipótese nula é variância igual a zero, e variância não pode ser negativa. O teste fica na fronteira do espaço de parâmetros e é unilateral. Por isso o Stata usa uma mistura, metade de qui-quadrado com zero graus de liberdade e metade com um, chamada qui-barra-quadrado. Na prática, o valor-p é a metade do bilateral. Aqui não muda nada, porque a estatística é enorme.
+
+No Hausman, o Stata oferece sigmamore e sigmaless, que usam a mesma estimativa da variância do erro nas duas matrizes, do EA ou do EF. Isso garante que a diferença entre as matrizes seja positiva definida, condição para o teste existir. O resultado vai de 20,73 para cerca de 20,4. O phtest do R só tem a versão padrão.
+
+Por fim, no EA os dois programas reportam estatísticas z, da normal, e não t, porque as propriedades do FGLS são assintóticas.
+:::
+
+## Diferença 4: o Hausman robusto
+
+:::: {.columns}
+::: {.column width="45%"}
+**Regressão de Mundlak** com médias individuais e EP por cluster
+
+| Implementação | χ²(6) |
+|---|---:|
+| Stata (`test m_*`) | **`r fmt(stata$mundlak, 2)`** |
+| R manual, HC0 | `r fmt(mundlak_hc0, 2)` |
+| R manual, `sss` | **`r fmt(mundlak_sss, 2)`** |
+| R `phtest(method = "aux")` | [`r fmt(aux_completo, 2)`]{.alerta} |
+:::
+::: {.column width="55%"}
+::: {.caixa-alerta}
+**Por que 55?** No código do `plm`:
+
+```r
+range <- (nvars + 2L):(nvars * 2L + 1L)
+```
+
+supõe que o modelo de EA tem tantas regressoras quanto o EF. Com `educ` e `black` (fixas no tempo), a função testa o **bloco errado** de coeficientes.
+:::
+
+[Sem `educ` e `black`: `phtest` aux = `r fmt(aux_tempo, 2)` e Mundlak = `r fmt(mundlak_tempo, 2)`.]{.pequeno}
+:::
+::::
+
+::: {.notes}
+Esta é a diferença mais importante que encontrei.
+
+Para o Hausman robusto, usei a regressão de Mundlak. A ideia: incluo no modelo de EA a média de cada variável que muda no tempo, calculada por pessoa. Se o u_i estiver correlacionado com as regressoras, essas médias captam essa correlação e seus coeficientes ficam diferentes de zero. Testo se as seis médias são conjuntamente zero, com erro-padrão agrupado por pessoa. Isso não depende de o EA ser eficiente.
+
+O Stata dá 17,26. No R, fazendo a mesma conta à mão, dá 17,35 com HC0 e 17,26 com a correção do Stata. Bate.
+
+Mas a função pronta do plm, o phtest com método auxiliar, dá 55. Fui ao código-fonte. A função calcula a posição dos coeficientes a testar com esta linha, que supõe que o modelo de EA tem o mesmo número de regressoras que o de EF. Como educ e black entram só no EA, ela pega um bloco deslocado, que mistura south e union com parte dos termos within.
+
+A prova: sem educ e black, a função e o Mundlak dão o mesmo valor. A conclusão de rejeitar não muda, mas o 55 não é o teste certo. Isso só apareceu porque comparei com o Stata.
+:::
+
+## Sensibilidade ao método de estimação
+
+```{r}
+#| label: sensibilidade
+
+metodos <- c(swar = "Swamy–Arora", amemiya = "Amemiya",
+             walhus = "Wallace–Hussain", nerlove = "Nerlove")
+linhas <- lapply(names(metodos), function(m) {
+  modelo <- plm(f_completa, data = nls_painel, model = "random", random.method = m)
+  c(Método = metodos[[m]], θ = unname(fmt(ercomp(modelo)$theta, 3)),
+    educ = fmt(coef(modelo)[["educ"]]), union = fmt(coef(modelo)[["union"]]),
+    south = fmt(coef(modelo)[["south"]]))
+})
+modelo_ml <- lme(f_completa, random = ~ 1 | id, data = nls_panel, method = "ML")
+sig_u_ml <- as.numeric(VarCorr(modelo_ml)[1, "StdDev"])
+sig_e_ml <- modelo_ml$sigma
+theta_ml <- 1 - sqrt(sig_e_ml^2 / (5 * sig_u_ml^2 + sig_e_ml^2))
+linhas[[length(linhas) + 1]] <- c(
+  Método = "Máxima verossimilhança (R `nlme` = Stata `mle`)",
+  θ = fmt(theta_ml, 3),
+  educ = fmt(fixef(modelo_ml)[["educ"]]),
+  union = fmt(fixef(modelo_ml)[["union"]]),
+  south = fmt(fixef(modelo_ml)[["south"]])
+)
+kable(as.data.frame(do.call(rbind, linhas)), align = "lrrrr")
+```
+
+[MLE: log-verossimilhança `r fmt(as.numeric(logLik(modelo_ml)), 2)` no R e `r fmt(stata$mle_loglik, 2)` no Stata; σᵤ = `r fmt(sig_u_ml, 4)` nos dois.]{.fonte}
+
+::: {.caixa}
+θ varia de 0,74 a 0,81, mas educ e union mudam pouco. As conclusões **não dependem** do método de variância.
+:::
+
+::: {.notes}
+Por fim, verifiquei se os resultados dependem do método de estimação das variâncias.
+
+Os quatro métodos do plm diferem nos resíduos usados para estimar sigma u e sigma e: Swamy e Arora usa within e between; Amemiya usa os resíduos within para as duas; Wallace e Hussain usa os resíduos do MQO agrupado; Nerlove usa a variância dos efeitos fixos estimados. A máxima verossimilhança estima tudo junto, supondo normalidade. O Stata tem essa opção, o mle, e reproduzi no R com o pacote nlme: o log-verossimilhança e o sigma u batem exatamente.
+
+Theta varia de 0,74 a 0,81, mas o retorno da educação fica em 7,3% e o prêmio sindical entre 7,4% e 8,1%. Os resultados são robustos a essa escolha.
+:::
+
+## Conclusões
+
+::: {.caixa}
+**1. Estimação.** R e Stata implementam o mesmo EA: coeficientes, θ, variâncias e Hausman convencional coincidem.
+:::
+
+::: {.caixa}
+**2. Diferenças.** Vêm de **convenções**, não de erros de estimação: definição do R², correção de amostra finita no cluster e distribuição de referência dos testes. Uma exceção é uma **falha de implementação** no `phtest(method = "aux")` com regressoras fixas no tempo.
+:::
+
+::: {.caixa-alerta}
+**3. Econometria.** O EA permite estimar `educ` (≈ 7,3%), mas o Hausman, convencional (20,73) ou robusto (17,26), rejeita $E(u_i \mid X_i) = 0$. Para as variáveis que mudam no tempo, o EF é mais confiável.
+:::
+
+::: {.notes}
+Fechando em três pontos.
+
+Primeiro: R e Stata estimam o mesmo modelo de EA, com os mesmos números, porque implementam o mesmo FGLS de Swamy e Arora.
+
+Segundo: as diferenças vêm de convenções, que é preciso conhecer para não comparar coisas diferentes: o que cada programa chama de R², a correção de amostra finita do erro-padrão robusto e a distribuição de referência dos testes. A exceção é a falha na função auxiliar do Hausman no plm, que só apareceu na comparação com o Stata.
+
+Terceiro, a conclusão econométrica: o EA é atraente porque estima o retorno da educação, mas os dois testes de Hausman, convencional e robusto, rejeitam a hipótese central. Para as variáveis que mudam no tempo, eu ficaria com o EF, e leria o coeficiente de educ com cautela, provavelmente superestimado se a habilidade se relaciona com a escolaridade.
+:::
+
+## Referências {.smaller}
+
+::: {.pequeno}
+BALTAGI, B. H. *Econometric analysis of panel data*. 6. ed. Cham: Springer, 2021.
+
+BREUSCH, T. S.; PAGAN, A. R. The Lagrange multiplier test and its applications to model specification in econometrics. *Review of Economic Studies*, v. 47, n. 1, p. 239–253, 1980.
+
+CROISSANT, Y.; MILLO, G. Panel data econometrics in R: the plm package. *Journal of Statistical Software*, v. 27, n. 2, p. 1–43, 2008.
+
+HAUSMAN, J. A. Specification tests in econometrics. *Econometrica*, v. 46, n. 6, p. 1251–1271, 1978.
+
+HILL, R. C.; GRIFFITHS, W. E.; LIM, G. C. *Principles of econometrics*. 5. ed. Hoboken: Wiley, 2018.
+
+MUNDLAK, Y. On the pooling of time series and cross section data. *Econometrica*, v. 46, n. 1, p. 69–85, 1978.
+
+STATACORP. *Stata longitudinal-data/panel-data reference manual: release 14*. College Station: Stata Press, 2015.
+
+SWAMY, P. A. V. B.; ARORA, S. S. The exact finite sample properties of the estimators of coefficients in the error components regression models. *Econometrica*, v. 40, n. 2, p. 261–275, 1972.
+
+WOOLDRIDGE, J. M. *Econometric analysis of cross section and panel data*. 2. ed. Cambridge: MIT Press, 2010.
+:::
+
+::: {.notes}
+Essas são as referências principais. Os scripts em R e em Stata estão no meu repositório da disciplina. Obrigado, fico à disposição para perguntas.
+:::
