@@ -127,3 +127,7 @@
 
 .reveal .tabela-variaveis table { font-size: 0.66em; width: 92%; }
 .reveal .tabela-variaveis td, .reveal .tabela-variaveis th { padding: 0.28em 0.6em; }
+
+.reveal .siglas { font-size: 0.82em; }
+.reveal .siglas ul { margin: 0.2em 0 0 1em; }
+.reveal .siglas li { margin: 0.05em 0; }

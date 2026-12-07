@@ -11,7 +11,7 @@ format:
     theme: default
     css: ifmg.css
     slide-number: true
-    footer: "Econometria III | Avaliação A2 | Felipe Fonseca"
+    footer: "Econometria III | Avaliação 2 | Felipe Fonseca"
     embed-resources: true
     width: 1280
     height: 720
@@ -138,8 +138,15 @@ O que coincide, o que difere e por quê
 
 <br>
 
-::: {.caixa .pequeno}
-**Siglas.** **EA**: efeitos aleatórios. **EF**: efeitos fixos. **MQO**: mínimos quadrados ordinários. **FGLS**: mínimos quadrados generalizados factíveis. **EP**: erro-padrão. **R²**: coeficiente de determinação.
+::: {.caixa .siglas}
+**Siglas:**
+
+- **EA**: efeitos aleatórios
+- **EF**: efeitos fixos
+- **MQO**: mínimos quadrados ordinários
+- **FGLS**: mínimos quadrados generalizados factíveis
+- **EP**: erro-padrão
+- **R²**: coeficiente de determinação
 :::
 
 ::: {.notes}
@@ -557,7 +564,7 @@ hausman fe re
 :::: {.columns .pequeno}
 ::: {.column width="50%"}
 ::: {.caixa}
-**R: objetos e funções.** O resultado fica num objeto (`ea <-`) que é passado a outras funções. Modelo como fórmula (`y ~ x`); o quadrado exige `I(exper^2)`. O painel é declarado na base (`pdata.frame`).
+**R: objetos e funções.** O resultado fica num objeto (`ea <-`) que é passado a outras funções. Modelo como fórmula (`y ~ x`). Na fórmula, `^` tem outro sentido, então o quadrado exige `I(exper^2)` ("calcule como está"). O painel é declarado na base (`pdata.frame`).
 :::
 :::
 ::: {.column width="50%"}

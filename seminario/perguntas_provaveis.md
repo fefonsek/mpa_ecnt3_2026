@@ -1,6 +1,6 @@
 # Perguntas prováveis e sugestões de resposta
 
-Seminário *Modelos de efeitos aleatórios: estimação e comparação em R e Stata*. Econometria III, Prof. Dr. Washington S. da Silva, Avaliação A2, 07/12/2026.
+Seminário *Modelos de efeitos aleatórios: estimação e comparação em R e Stata*. Econometria III, Prof. Dr. Washington S. da Silva, Avaliação 2, 07/12/2026.
 
 ## 1. Se o Hausman rejeita, por que apresentar o modelo de efeitos aleatórios?
 
