@@ -29,56 +29,104 @@ correta e 1,5 ponto pela justificativa adequada.
 
 **Classificação:** V
 
-**Justificativa:** A transformação *within* subtrai de cada variável sua média individual e, com isso, elimina o efeito $u_i$ invariável no tempo. Porém, a consistência do estimador de efeitos fixos ainda exige exogeneidade estrita, $E(e_{it} \mid X_i, u_i) = 0$. Essa hipótese falha, por exemplo, com confundidores que variam no tempo, causalidade reversa ou respostas futuras das regressoras a choques passados (*feedback*), fontes de endogeneidade envolvendo $e_{it}$ que a transformação *within* não elimina.
+**Justificativa:** A transformação *within* subtrai de cada variável sua 
+média individual e, com isso, elimina o efeito $u_i$ invariável no tempo. 
+Porém, a consistência do estimador de efeitos fixos ainda exige exogeneidade 
+estrita, $E(e_{it} \mid X_i, u_i) = 0$. Essa hipótese falha, por exemplo, com 
+confundidores que variam no tempo, causalidade reversa ou respostas futuras das 
+regressoras a choques passados (*feedback*), fontes de endogeneidade 
+envolvendo $e_{it}$ que a transformação *within* não elimina.
 
 
 ### Questão 2
 
 **Classificação:** F
 
-**Justificativa:** O estimador de efeitos aleatórios consegue estimar coeficientes de regressoras invariáveis no tempo porque preserva parte da variação *between*, mas sua consistência depende da hipótese adicional $E(u_i \mid X_i, w_i) = 0$ para todas as regressoras, inclusive as invariáveis no tempo. Se essas regressoras forem correlacionadas com $u_i$, o erro composto fica correlacionado com elas e as estimativas tornam-se inconsistentes, de forma análoga ao viés de variável omitida.
+**Justificativa:** O estimador de efeitos aleatórios consegue estimar 
+coeficientes de regressoras invariáveis no tempo porque preserva parte 
+da variação *between*, mas sua consistência depende da hipótese adicional 
+$E(u_i \mid X_i, w_i) = 0$ para todas as regressoras, inclusive as invariáveis 
+no tempo. Se essas regressoras forem correlacionadas com $u_i$, o erro composto
+fica correlacionado com elas e as estimativas tornam-se inconsistentes, de 
+forma análoga ao viés de variável omitida.
 
 
 ### Questão 3
 
 **Classificação:** F
 
-**Justificativa:** Mantidas a consistência do EF e as demais hipóteses do teste, a rejeição fornece evidência contra a consistência do EA nos coeficientes comparados, ou seja, de que $u_i$ está associado às regressoras. O teste não comprova que o EF identifica efeitos causais: ele apenas compara os dois estimadores, e o EF continua exigindo exogeneidade estrita, $E(e_{it} \mid X_i, u_i) = 0$. Se essa hipótese falhar, por confundidores que variam no tempo ou causalidade reversa, o EF também é inconsistente.
+**Justificativa:** Mantidas a consistência do EF e as demais hipóteses do 
+teste, a rejeição fornece evidência contra a consistência do EA nos 
+coeficientes comparados, ou seja, de que $u_i$ está associado às regressoras. 
+O teste não comprova que o EF identifica efeitos causais: ele apenas compara 
+os dois estimadores, e o EF continua exigindo exogeneidade estrita, 
+$E(e_{it} \mid X_i, u_i) = 0$. Se essa hipótese falhar, por confundidores 
+que variam no tempo ou causalidade reversa, o EF também é inconsistente.
 
 
 ### Questão 4
 
 **Classificação:** V
 
-**Justificativa:** Os erros-padrão agrupados por unidade permitem heterocedasticidade e qualquer padrão de correlação entre os erros de uma mesma unidade ao longo do tempo, incluindo a correlação serial. No entanto, supõem que os erros de unidades diferentes sejam independentes. Quando há choques comuns que afetam várias unidades no mesmo período (dependência transversal), essa hipótese falha, e é preciso recorrer a alternativas como erros-padrão de Driscoll–Kraay ou agrupamento em duas dimensões. 
+**Justificativa:** Os erros-padrão agrupados por unidade permitem 
+heterocedasticidade e qualquer padrão de correlação entre os erros de uma 
+mesma unidade ao longo do tempo, incluindo a correlação serial. No entanto, 
+supõem que os erros de unidades diferentes sejam independentes. Quando há 
+choques comuns que afetam várias unidades no mesmo período 
+(dependência transversal), essa hipótese falha, e é preciso recorrer a 
+alternativas como erros-padrão de Driscoll–Kraay ou agrupamento em duas 
+dimensões. 
 
 
 ### Questão 5
 
 **Classificação:** F
 
-**Justificativa:** A correlação forte com a variável endógena garante apenas a relevância do instrumento, $\operatorname{Cov}(z_i, x_i) \neq 0$. Para ser válido, o instrumento também precisa satisfazer a restrição de exclusão, afetando $y_i$ somente por meio de $x_i$, e a exogeneidade, $\operatorname{Cov}(z_i, e_i) = 0$. Um instrumento relevante, mas correlacionado com o erro, produz estimativas inconsistentes.
+**Justificativa:** A correlação forte com a variável endógena garante apenas 
+a relevância do instrumento, $\operatorname{Cov}(z_i, x_i) \neq 0$. Para ser 
+válido, o instrumento também precisa satisfazer a restrição de exclusão, 
+afetando $y_i$ somente por meio de $x_i$, e a exogeneidade, 
+$\operatorname{Cov}(z_i, e_i) = 0$. Um instrumento relevante, mas
+correlacionado com o erro, produz estimativas inconsistentes.
 
 
 ### Questão 6
 
 **Classificação:** V
 
-**Justificativa:** Com a variável dependente defasada como regressora, a transformação *within* gera correlação entre a defasagem transformada, $y_{i,t-1} - \bar y_{i,-1}$, e o erro transformado, $\varepsilon_{it} - \bar\varepsilon_i$, porque a média $\bar\varepsilon_i$ contém $\varepsilon_{i,t-1}$, que está presente em $y_{i,t-1}$. Esse é o viés de Nickell, de ordem $1/T$. Ele não desaparece quando $N$ cresce com $T$ fixo e é relevante em painéis curtos.
+**Justificativa:** Com a variável dependente defasada como regressora, a 
+transformação *within* gera correlação entre a defasagem transformada,
+$y_{i,t-1} - \bar y_{i,-1}$, e o erro transformado, 
+$\varepsilon_{it} - \bar\varepsilon_i$, porque a média $\bar\varepsilon_i$ 
+contém $\varepsilon_{i,t-1}$, que está presente em $y_{i,t-1}$. Esse é o viés 
+de Nickell, de ordem $1/T$. Ele não desaparece quando $N$ cresce com $T$ fixo 
+e é relevante em painéis curtos.
 
 
 ### Questão 7
 
 **Classificação:** V
 
-**Justificativa:** O GMM em diferenças (Arellano–Bond) usa as equações em primeiras diferenças, instrumentadas pelos níveis defasados da variável dependente. O GMM em sistema (Blundell–Bond) acrescenta as equações em níveis, instrumentadas pelas diferenças defasadas. Essas condições adicionais exigem que $E[\Delta y_{i,t-1}\,\alpha_i] = 0$, isto é, que as variações passadas de $y$ não estejam sistematicamente associadas aos efeitos individuais, uma restrição sobre as condições iniciais do processo que não é necessária no GMM em diferenças.
+**Justificativa:** O GMM em diferenças (Arellano–Bond) usa as equações em 
+primeiras diferenças, instrumentadas pelos níveis defasados da variável 
+dependente. O GMM em sistema (Blundell–Bond) acrescenta as equações em níveis, 
+instrumentadas pelas diferenças defasadas. Essas condições adicionais exigem 
+que $E[\Delta y_{i,t-1}\,\alpha_i] = 0$, isto é, que as variações passadas de 
+$y$ não estejam sistematicamente associadas aos efeitos individuais, uma 
+restrição sobre as condições iniciais do processo que não é necessária no GMM 
+em diferenças.
 
 
 ### Questão 8
 
 **Classificação:** F
 
-**Justificativa:** A hipótese de tendências paralelas exige que, na ausência do tratamento, a variável dependente dos grupos tratado e de controle evolua da mesma forma ao longo do tempo, ou seja, tenha a mesma tendência. Os níveis podem diferir entre os grupos: o que deve ser igual é a variação temporal na ausência do tratamento, pois o estimador de Diferenças em Diferenças as elimina ao comparar as variações de cada grupo, e não os níveis.
+**Justificativa:** A hipótese de tendências paralelas exige que, na ausência 
+do tratamento, a variável dependente dos grupos tratado e de controle evolua 
+da mesma forma ao longo do tempo, ou seja, tenha a mesma tendência. Os níveis 
+podem diferir entre os grupos: o que deve ser igual é a variação temporal na 
+ausência do tratamento, pois o estimador de Diferenças em Diferenças as 
+elimina ao comparar as variações de cada grupo, e não os níveis.
 
 
 
@@ -110,7 +158,8 @@ Cada resposta correta vale 2 pontos.
 
 **a) Resposta:**
 
-A estimativa de Diferenças em Diferenças é a variação do grupo tratado menos a variação do grupo de controle:
+A estimativa de Diferenças em Diferenças é a variação do grupo tratado menos 
+a variação do grupo de controle:
 
 $$
 \hat\delta_{DiD} = (26 - 20) - (21 - 18) = 6 - 3 = 3 \text{ pontos percentuais.}
@@ -118,6 +167,25 @@ $$
 
 **b) Resposta:**
 
-A margem EBITDA das empresas beneficiadas aumentou 6 pontos percentuais, e a das empresas não beneficiadas aumentou 3 pontos percentuais no mesmo período. O aumento do grupo de controle representa o que teria ocorrido com as empresas beneficiadas mesmo sem o programa, por fatores comuns às empresas, como a conjuntura econômica. Assim, o efeito estimado do programa de incentivo fiscal é um aumento de **3 pontos percentuais** na margem EBITDA das empresas beneficiadas, o que corresponde a 15% da margem inicial de 20%. Uma comparação simples antes e depois do grupo tratado (6 p.p.) superestimaria o efeito, porque atribuiria ao programa a melhora que também ocorreu nas empresas não beneficiadas. Da mesma forma, comparar apenas os grupos depois do programa (26 contra 21, ou 5 p.p.) misturaria o efeito com a diferença de 2 p.p. que já existia antes.
+A margem EBITDA das empresas beneficiadas aumentou 6 pontos percentuais, e a 
+das empresas não beneficiadas aumentou 3 pontos percentuais no mesmo período. 
+O aumento do grupo de controle representa o que teria ocorrido com as empresas 
+beneficiadas mesmo sem o programa, por fatores comuns às empresas, como a 
+conjuntura econômica. Assim, o efeito estimado do programa de incentivo fiscal 
+é um aumento de **3 pontos percentuais** na margem EBITDA das empresas 
+beneficiadas, o que corresponde a 15% da margem inicial de 20%. Uma comparação
+simples antes e depois do grupo tratado (6 p.p.) superestimaria o efeito, porque 
+atribuiria ao programa a melhora que também ocorreu nas empresas não 
+beneficiadas. Da mesma forma, comparar apenas os grupos depois do programa 
+(26 contra 21, ou 5 p.p.) misturaria o efeito com a diferença de 2 p.p. que 
+já existia antes.
 
-A principal hipótese para uma interpretação causal é a de **tendências paralelas**: na ausência do programa, a margem EBITDA média das empresas beneficiadas teria evoluído da mesma forma que a das empresas não beneficiadas, ou seja, também teria aumentado 3 pontos percentuais. Essa hipótese seria violada, por exemplo, se as empresas tivessem sido selecionadas para o programa justamente por já apresentarem trajetórias de desempenho diferentes, ou se outro choque específico tivesse afetado apenas o grupo tratado no mesmo período. A hipótese não pode ser testada diretamente, mas pode ser avaliada com dados de vários períodos anteriores ao programa.
+A principal hipótese para uma interpretação causal é a de 
+**tendências paralelas**: na ausência do programa, a margem EBITDA média das 
+empresas beneficiadas teria evoluído da mesma forma que a das empresas não
+beneficiadas, ou seja, também teria aumentado 3 pontos percentuais. Essa 
+hipótese seria violada, por exemplo, se as empresas tivessem sido selecionadas 
+para o programa justamente por já apresentarem trajetórias de desempenho 
+diferentes, ou se outro choque específico tivesse afetado apenas o grupo 
+tratado no mesmo período. A hipótese não pode ser testada diretamente, mas 
+pode ser avaliada com dados de vários períodos anteriores ao programa.
