@@ -431,7 +431,7 @@ Três pontos de destaque. Primeiro, o EF não estima educ nem black, porque elas
 ```{r}
 #| label: grafico-coeficientes
 #| fig-width: 11
-#| fig-height: 4.6
+#| fig-height: 3.2
 
 ic <- function(modelo, nome, termo) {
   b <- coef(modelo)[[termo]]
@@ -458,7 +458,27 @@ ggplot(dados_fig, aes(x = b, y = Estimador, colour = Estimador)) +
   theme(legend.position = "none", strip.text = element_text(face = "bold"))
 ```
 
+```{r}
+#| label: diferencas-hausman
+
+# Diferença EF - EA e seu erro-padrão (base do teste de Hausman).
+comuns <- names(coef(modelo_ef))
+dif_h <- coef(modelo_ef)[comuns] - coef(modelo_ea)[comuns]
+ep_dif_h <- sqrt(diag(vcov(modelo_ef)[comuns, comuns] - vcov(modelo_ea)[comuns, comuns]))
+z_h <- abs(dif_h / ep_dif_h)
+```
+
+::: {.caixa .pequeno}
+**Por que comparar?** Se os coeficientes mudam quando o $u_i$ é tratado de outro modo, o $u_i$ está relacionado às regressoras. O LM e o Hausman fazem essa comparação formalmente.
+
+**Por que union e south?** São as maiores diferenças entre EF e EA, medidas em erros-padrão da diferença: **union `r fmt(z_h[["union"]], 1)`**, **south `r fmt(z_h[["south"]], 1)`**, exper `r fmt(z_h[["exper"]], 1)`, tenure `r fmt(z_h[["tenure"]], 1)`. São elas que mais pesam no Hausman. Todos os coeficientes estão na tabela anterior.
+:::
+
 ::: {.notes}
+Por que comparar os estimadores? Porque cada um trata o u_i de um jeito: o MQO agrupado o ignora, o EF o elimina e o EA o mantém no erro supondo que ele não tem relação com as variáveis. Se os coeficientes mudam muito de um para outro, é sinal de que o u_i está relacionado às regressoras. O LM e o Hausman, que vêm a seguir, fazem essa comparação de forma formal.
+
+Escolhi union e south para o gráfico porque são as variáveis em que EF e EA mais divergem: medida em erros-padrão da diferença, a diferença é de cerca de 3,1 para union e 2,3 para south, contra 1,4 para exper e 0,3 para tenure. Ou seja, são elas que mais contribuem para a rejeição do Hausman. Além disso, são binárias, então o coeficiente se lê direto como diferença percentual no salário. Exper e tenure aparecem também ao quadrado, e educ e black não existem no EF.
+
 O gráfico mostra o coeficiente e o intervalo de confiança de 95% de union e south nos três estimadores.
 
 Para essas duas variáveis, a estimativa de EA ficou entre a do MQO agrupado e a do EF. Mas, como a Aula 2 alerta, isso não é uma propriedade geral: nada garante que cada coeficiente de EA fique numericamente entre os outros dois.
