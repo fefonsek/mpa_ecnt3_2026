@@ -1485,14 +1485,40 @@ display:block!important;
 <h2>EA ou MQO agrupado? Teste LM</h2>
 <div class="columns">
 <div class="column" style="width:45%;">
-<p><span class="math inline">\(H_0: \sigma_u^2 = 0\)</span></p>
-<p><br></p>
-<p><span class="numero">3.859</span></p>
-<p><span class="rotulo">LM de Breusch–Pagan, p &lt; 0,001</span></p>
+<p><span class="math inline">\(H_0: \sigma_u^2 = 0\)</span> (não há efeito individual; MQO agrupado basta)</p>
+<p><span class="math inline">\(H_1: \sigma_u^2 &gt; 0\)</span> (há efeito individual; usar EA)</p>
+<p><span class="numero">3.859,28</span></p>
+<p><span class="rotulo">estatística LM de Breusch–Pagan, χ²(1)</span></p>
 </div><div class="column" style="width:55%;">
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Referência</th>
+<th style="text-align: right;">Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Nível de significância (α)</td>
+<td style="text-align: right;">5%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Valor crítico χ²(1) a 5%</td>
+<td style="text-align: right;">3,84</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Valor crítico χ²(1) a 1%</td>
+<td style="text-align: right;">6,63</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Valor-p</td>
+<td style="text-align: right;">&lt; 0,0001 (&lt; 0,01%)</td>
+</tr>
+</tbody>
+</table>
 <div class="caixa">
-<p>Existe heterogeneidade individual relevante.</p>
-<p>O MQO agrupado ignora a correlação dos erros dentro de cada pessoa: os erros-padrão convencionais do MQO estão <strong>subestimados</strong> (educ: 0,0027 no MQO × 0,0053 no EA).</p>
+<p><strong>3.859 &gt; 3,84 → rejeita <span class="math inline">\(H_0\)</span>.</strong> Existe heterogeneidade individual relevante.</p>
+<p><span class="pequeno">O MQO agrupado subestima os erros-padrão (educ: 0,0027 no MQO × 0,0053 no EA).</span></p>
 </div>
 </div></div>
 <p><span class="fonte">R: <code>plmtest(..., type = &quot;bp&quot;)</code>. Stata: <code>xttest0</code> (χ̄² = 3.859,28).</span></p>
@@ -1516,14 +1542,39 @@ display:block!important;
 <h2>EA ou EF? Teste de Hausman</h2>
 <div class="columns">
 <div class="column" style="width:45%;">
-<p><span class="math inline">\(H_0: E(u_i \mid X_i) = 0\)</span></p>
-<p><br></p>
+<p><span class="math inline">\(H_0: E(u_i \mid X_i) = 0\)</span> (EA e EF consistentes; EA preferível)</p>
+<p><span class="math inline">\(H_1: E(u_i \mid X_i) \neq 0\)</span> (só EF consistente)</p>
 <p><span class="numero-alerta">20,73</span></p>
-<p><span class="rotulo">χ²(6), p = 0,0021</span></p>
+<p><span class="rotulo">estatística de Hausman, χ²(6)</span></p>
 </div><div class="column" style="width:55%;">
+<table class="caption-top">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Referência</th>
+<th style="text-align: right;">Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Nível de significância (α)</td>
+<td style="text-align: right;">5%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Valor crítico χ²(6) a 5%</td>
+<td style="text-align: right;">12,59</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Valor crítico χ²(6) a 1%</td>
+<td style="text-align: right;">16,81</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Valor-p</td>
+<td style="text-align: right;">0,0021 (0,21%)</td>
+</tr>
+</tbody>
+</table>
 <div class="caixa-alerta">
-<p>Rejeita <span class="math inline">\(H_0\)</span>: as diferenças entre EF e EA nos 6 coeficientes comuns são sistemáticas.</p>
-<p>A hipótese central do EA fica em dúvida.</p>
+<p><strong>20,73 &gt; 12,59 → rejeita <span class="math inline">\(H_0\)</span></strong> (também a 1%). As diferenças entre EF e EA nos 6 coeficientes comuns são sistemáticas: a hipótese central do EA fica em dúvida.</p>
 </div>
 <p><span class="pequeno">Ressalva: o teste convencional supõe que o EA é <strong>eficiente</strong> (erros homocedásticos e sem correlação serial).</span></p>
 </div></div>
