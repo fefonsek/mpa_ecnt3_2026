@@ -1963,11 +1963,11 @@ display:block!important;
 <p><span class="pequeno">Sem <code>educ</code> e <code>black</code>: <code>phtest</code> aux = 30,46 e Mundlak = 30,46.</span></p>
 </div></div>
 <aside class="notes">
-<p>Esta é a diferença mais importante que encontrei.</p>
-<p>Para o Hausman robusto, usei a regressão de Mundlak. A ideia: incluo no modelo de EA a média de cada variável que muda no tempo, calculada por pessoa. Se o u_i estiver correlacionado com as regressoras, essas médias captam essa correlação e seus coeficientes ficam diferentes de zero. Testo se as seis médias são conjuntamente zero, com erro-padrão agrupado por pessoa. Isso não depende de o EA ser eficiente.</p>
-<p>O Stata dá 17,26. No R, fazendo a mesma conta à mão, dá 17,35 com HC0 e 17,26 com a correção do Stata. Bate.</p>
-<p>Mas a função pronta do plm, o phtest com método auxiliar, dá 55. Fui ao código-fonte. A função calcula a posição dos coeficientes a testar com esta linha, que supõe que o modelo de EA tem o mesmo número de regressoras que o de EF. Como educ e black entram só no EA, ela pega um bloco deslocado, que mistura south e union com parte dos termos within.</p>
-<p>A prova: sem educ e black, a função e o Mundlak dão o mesmo valor. A conclusão de rejeitar não muda, mas o 55 não é o teste certo. Isso só apareceu porque comparei com o Stata.</p>
+<p>Esta é a diferença mais importante que encontrei, e vou contar em três passos.</p>
+<p>Primeiro, a ideia. O Hausman convencional depende de o EA ser eficiente. Para não depender disso, usei a versão robusta, pela regressão de Mundlak: acrescento ao modelo a média de cada variável que muda no tempo, calculada para cada pessoa. Se o efeito individual estiver relacionado com as regressoras, essas médias vão captar essa relação. Então testo se as seis médias são todas iguais a zero, usando erros-padrão agrupados por pessoa.</p>
+<p>Segundo, a comparação. No Stata, esse teste deu 17,26. No R, montei a mesma regressão à mão e o resultado foi 17,35. A pequena diferença é a mesma que mostrei no slide anterior: o Stata aplica uma correção para amostras finitas e o R, por padrão, não. Quando ligo essa correção no R, com a opção sss, o resultado também é 17,26. Ou seja, os dois programas concordam.</p>
+<p>Terceiro, o problema. O plm tem uma função pronta para esse teste, o phtest com método auxiliar. Ela deveria dar o mesmo valor, mas deu 55. Fui ao código-fonte e encontrei a causa nesta linha: a função calcula a posição dos coeficientes que vai testar supondo que o modelo de EA tem o mesmo número de regressoras que o de EF. Como educ e black entram só no EA, ela testa o bloco errado de coeficientes. A prova é que, retirando educ e black do modelo, a função e a regressão de Mundlak dão exatamente o mesmo valor.</p>
+<p>A conclusão não muda: as duas versões rejeitam a hipótese nula. Mas o valor 55 não é o teste correto, e isso só apareceu porque comparei com o Stata.</p>
 <style type="text/css">
 span.MJX_Assistive_MathML {
 position:absolute!important;
